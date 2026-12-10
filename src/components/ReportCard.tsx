@@ -6,7 +6,6 @@
 //   - Attendance summary
 //   - Academic table (CAT scores → grade → remark)
 //   - Psychomotor & Affective trait ratings (1–6 checkboxes)
-//   - Performance bar chart (SVG, no library)
 //   - Comments & signature boxes
 //   - Grading key
 //   - Print button (window.print())
@@ -25,7 +24,16 @@ export interface RawGrade {
   subject_name: string;
   category_name: string;
   category_max_score: number;
-  score: number;
+  score: number | null;
+}
+
+function numericScore(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
 }
 
 export interface PsychomotorData {
@@ -76,7 +84,7 @@ export interface ReportCardProps {
   reopeningDate?:        string | null;
   psychomotor?:          PsychomotorData;
   affective?:            AffectiveData;
-  // Class averages per subject { [subjectName]: avgScore }
+  // Retained for compatibility with existing callers; the comparison chart is removed.
   classAverages?:        Record<string, number>;
   // Whether to show the Print button (hide on student/parent view if desired)
   showPrintButton?:      boolean;
@@ -103,14 +111,14 @@ export function getGrade(pct: number): {
 
 function RatingCheckboxes({ value }: { value?: number | null }) {
   return (
-    <div style={{ display: "flex", gap: 3 }}>
+    <div className="report-card-rating" style={{ display: "flex", gap: 3 }}>
       {[1, 2, 3, 4, 5, 6].map(n => (
         <div key={n} style={{
           width: 16, height: 16, border: "1.5px solid #6b7280",
           borderRadius: 3, display: "flex", alignItems: "center", justifyContent: "center",
           backgroundColor: value === n ? "#1e3a5f" : "white",
           flexShrink: 0,
-        }}>
+        }} className="report-card-rating-box">
           {value === n && (
             <svg viewBox="0 0 10 10" width="9" height="9">
               <polyline points="1.5,5 4,7.5 8.5,2" stroke="white" strokeWidth="1.8"
@@ -129,84 +137,6 @@ function InfoCell({ label, value }: { label: string; value?: string | number | n
       <div style={{ fontSize: 9, color: "#64748b", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>{label}</div>
       <div style={{ fontSize: 11, fontWeight: 700, color: "#0f172a", marginTop: 1 }}>{value || "—"}</div>
     </td>
-  );
-}
-
-// ─── Performance bar chart (pure SVG) ────────────────────────────────────────
-
-function PerformanceChart({
-  subjects, totalObtainable, classAverages,
-}: {
-  subjects: Array<{ name: string; total: number }>;
-  totalObtainable: number;
-  classAverages: Record<string, number>;
-}) {
-  if (subjects.length === 0 || totalObtainable === 0) return null;
-
-  const BAR_H  = 14;
-  const GAP    = 6;
-  const LEFT   = 130;
-  const RIGHT  = 20;
-  const CHART_W = 380;
-  const height = subjects.length * (BAR_H * 2 + GAP + 4) + 30;
-
-  return (
-    <div style={{ marginTop: 12 }}>
-      <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#475569", marginBottom: 4 }}>
-        Student Score vs Class Average
-      </div>
-      <svg width={LEFT + CHART_W + RIGHT} height={height} style={{ overflow: "visible" }}>
-        {/* axis label */}
-        {[0, 25, 50, 75, 100].map(tick => {
-          const x = LEFT + (tick / 100) * CHART_W;
-          return (
-            <g key={tick}>
-              <line x1={x} y1={20} x2={x} y2={height - 10} stroke="#e2e8f0" strokeWidth={1} />
-              <text x={x} y={16} textAnchor="middle" fontSize={8} fill="#94a3b8">{tick}%</text>
-            </g>
-          );
-        })}
-
-        {subjects.map((s, i) => {
-          const y = 22 + i * (BAR_H * 2 + GAP + 4);
-          const pct = Math.min(100, Math.round((s.total / totalObtainable) * 100));
-          const avgPct = Math.min(100, Math.round(((classAverages[s.name] ?? 0) / totalObtainable) * 100));
-          const { grade } = getGrade(pct);
-          const barW  = (pct    / 100) * CHART_W;
-          const avgW  = (avgPct / 100) * CHART_W;
-          const barColor = pct >= 50 ? "#2563eb" : "#ef4444";
-
-          return (
-            <g key={s.name}>
-              {/* Subject label */}
-              <text x={LEFT - 4} y={y + BAR_H - 2} textAnchor="end" fontSize={9} fill="#334155" fontWeight={600}>
-                {s.name.length > 18 ? s.name.slice(0, 17) + "…" : s.name}
-              </text>
-
-              {/* Student bar */}
-              <rect x={LEFT} y={y} width={Math.max(barW, 2)} height={BAR_H}
-                fill={barColor} rx={2} opacity={0.85} />
-              <text x={LEFT + barW + 3} y={y + BAR_H - 2} fontSize={8} fill={barColor} fontWeight={700}>
-                {pct}% ({grade})
-              </text>
-
-              {/* Class avg bar */}
-              <rect x={LEFT} y={y + BAR_H + 2} width={Math.max(avgW, 2)} height={BAR_H - 2}
-                fill="#94a3b8" rx={2} opacity={0.7} />
-              <text x={LEFT + avgW + 3} y={y + BAR_H * 2} fontSize={8} fill="#64748b">
-                Avg: {avgPct}%
-              </text>
-            </g>
-          );
-        })}
-
-        {/* Legend */}
-        <rect x={LEFT} y={height - 8} width={10} height={6} fill="#2563eb" rx={1} />
-        <text x={LEFT + 13} y={height - 3} fontSize={8} fill="#475569">Student Score</text>
-        <rect x={LEFT + 90} y={height - 8} width={10} height={6} fill="#94a3b8" rx={1} />
-        <text x={LEFT + 103} y={height - 3} fontSize={8} fill="#475569">Class Average</text>
-      </svg>
-    </div>
   );
 }
 
@@ -236,19 +166,18 @@ export default function ReportCard({
   reopeningDate,
   psychomotor,
   affective,
-  classAverages = {},
   showPrintButton = true,
 }: ReportCardProps) {
   const printRef = useRef<HTMLDivElement>(null);
 
   // ── Build academic table data ──────────────────────────────────
-  const subjectMap = new Map<string, Map<string, { score: number; maxScore: number }>>();
+  const subjectMap = new Map<string, Map<string, { score: number | null; maxScore: number }>>();
   const categorySet = new Map<string, number>();
 
   grades.forEach(g => {
     if (!subjectMap.has(g.subject_name)) subjectMap.set(g.subject_name, new Map());
     subjectMap.get(g.subject_name)!.set(g.category_name, {
-      score: g.score,
+      score: numericScore(g.score),
       maxScore: g.category_max_score,
     });
     if (!categorySet.has(g.category_name)) categorySet.set(g.category_name, g.category_max_score);
@@ -258,18 +187,25 @@ export default function ReportCard({
   const subjectNames = Array.from(subjectMap.keys()).sort();
   const totalObtainable = categories.reduce((s, [, m]) => s + m, 0);
 
-  // Build per-subject totals for chart
+  // Build per-subject and per-category totals from the same score values.
+  const categoryTotals = new Map(categories.map(([name]) => [name, 0]));
   const subjectTotals = subjectNames.map(name => {
     const catMap = subjectMap.get(name)!;
     let total = 0;
-    catMap.forEach(v => (total += v.score));
-    return { name, total };
+    catMap.forEach((v, categoryName) => {
+      const score = v.score ?? 0;
+      total += score;
+      categoryTotals.set(categoryName, (categoryTotals.get(categoryName) ?? 0) + score);
+    });
+    return total;
   });
 
   // Overall percentage
-  const grandTotal = subjectTotals.reduce((s, x) => s + x.total, 0);
+  const grandTotal = subjectTotals.reduce((s, total) => s + total, 0);
+  const categoryTotalScores = categories.map(([name]) => categoryTotals.get(name) ?? 0);
   const maxPossible = subjectNames.length * totalObtainable;
   const overallPct = maxPossible > 0 ? ((grandTotal / maxPossible) * 100).toFixed(1) : "0.0";
+  const overallGrade = getGrade(Number(overallPct));
 
   const handlePrint = () => window.print();
 
@@ -329,7 +265,7 @@ export default function ReportCard({
   //    and the print copy (portaled straight to <body> so it isn't affected
   //    by any ancestor's `transform` or `overflow` — see note below). ──────
   const cardMarkup = (
-        <div style={{
+        <div className="report-card-sheet" style={{
           fontFamily: "'Segoe UI', Arial, sans-serif",
           backgroundColor: "white",
           color: "#0f172a",
@@ -436,7 +372,15 @@ export default function ReportCard({
             </table>
 
             {/* ── ACADEMIC TABLE ─────────────────────────────────── */}
-            <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 10 }}>
+            <table className="report-card-academic-table" style={{ width: "100%", borderCollapse: "collapse", marginBottom: 10 }}>
+              <colgroup>
+                <col className="report-card-subject-column" />
+                {categories.map(([name]) => <col key={name} className="report-card-category-column" />)}
+                <col className="report-card-total-column" />
+                <col className="report-card-percentage-column" />
+                <col className="report-card-grade-column" />
+                <col className="report-card-remark-column" />
+              </colgroup>
               <thead>
                 <tr>
                   <th style={{ ...th, textAlign: "left", minWidth: 130 }}>Subject</th>
@@ -486,10 +430,30 @@ export default function ReportCard({
                   );
                 })}
               </tbody>
+              <tfoot>
+                <tr style={{ backgroundColor: "#f1f5f9" }}>
+                  <td style={{ ...td, textAlign: "left", fontWeight: 700 }}>TOTAL</td>
+                  {categoryTotalScores.map((total, idx) => (
+                    <td key={categories[idx][0]} style={{ ...td, fontWeight: 700 }}>{total}</td>
+                  ))}
+                  <td style={{ ...td, fontWeight: 700, color: "#1e3a5f" }}>{grandTotal}</td>
+                  <td style={{ ...td, fontWeight: 600 }}>{overallPct}%</td>
+                  <td style={td}>
+                    <span style={{
+                      display: "inline-block", borderRadius: 4,
+                      padding: "1px 6px", fontSize: 10, fontWeight: 700,
+                      backgroundColor: overallGrade.bg,
+                      color: overallGrade.text,
+                      border: `1px solid ${overallGrade.border}`,
+                    }}>{overallGrade.grade}</span>
+                  </td>
+                  <td style={{ ...td, color: overallGrade.text, fontWeight: 600 }}>{overallGrade.remark}</td>
+                </tr>
+              </tfoot>
             </table>
 
             {/* ── PSYCHOMOTOR + AFFECTIVE TRAITS (side-by-side) ──── */}
-            <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 10 }}>
+            <table className="report-card-traits-table" style={{ width: "100%", borderCollapse: "collapse", marginBottom: 10 }}>
               <thead>
                 <tr>
                   <th style={{ ...th, textAlign: "left", width: "50%" }} colSpan={2}>Psychomotor Skills</th>
@@ -531,15 +495,6 @@ export default function ReportCard({
                 </tr>
               </tbody>
             </table>
-
-            {/* ── PERFORMANCE CHART ──────────────────────────────── */}
-            {subjectTotals.length > 0 && (
-              <PerformanceChart
-                subjects={subjectTotals}
-                totalObtainable={totalObtainable}
-                classAverages={classAverages}
-              />
-            )}
 
             {/* ── COMMENTS + SIGNATURES ──────────────────────────── */}
             <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 12 }}>
@@ -610,31 +565,86 @@ export default function ReportCard({
         </div>
       )}
 
-      {/* ── Print styles injected inline so they travel with the component.
-             #report-card-print-root only exists inside the portal below,
-             which is mounted directly on document.body — NOT inside this
-             component's normal DOM position. That matters because callers
-             (e.g. the admin preview Dialog) may render <ReportCard /> inside
-             a container with `transform` (Radix Dialog uses translate-x/y to
-             center itself) and/or `overflow: auto`. A `transform` on any
-             ancestor creates a new containing block for `position: fixed`
-             descendants, so "fixed; inset:0" would resolve against that
-             small, scrollable dialog box instead of the viewport — getting
-             clipped to whatever was currently scrolled into view (this was
-             the cause of print/PDF output showing only the header and
-             nothing else). Portaling to <body> guarantees no such ancestor
-             exists between the print root and the viewport. ────────────── */}
+      {/* Print styles travel with the component. */}
       <style>{`
         #report-card-print-root { display: none; }
+        @page { size: A4 portrait; margin: 10mm; }
         @media print {
-          body * { visibility: hidden !important; }
-          #report-card-print-root,
-          #report-card-print-root * { visibility: visible !important; }
-          #report-card-print-root {
-            display: block !important;
-            position: fixed; inset: 0; padding: 0; margin: 0;
+          html, body {
+            width: auto !important;
+            height: auto !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow: visible !important;
           }
-          @page { size: A4 portrait; margin: 10mm; }
+          body > * { display: none !important; }
+          body > #report-card-print-root { display: block !important; }
+          #report-card-print-root {
+            position: static !important;
+            width: auto !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            overflow: visible !important;
+          }
+          #report-card-print-root .report-card-sheet {
+            box-sizing: border-box !important;
+            width: 100% !important;
+            max-width: none !important;
+            margin: 0 auto !important;
+            border-width: 1px !important;
+            border-radius: 0 !important;
+            overflow: visible !important;
+          }
+          #report-card-print-root .report-card-sheet > div:first-child {
+            padding: 8px 12px !important;
+          }
+          #report-card-print-root .report-card-sheet > div:nth-child(2) {
+            padding: 6px 8px !important;
+          }
+          #report-card-print-root .report-card-sheet table {
+            margin-bottom: 5px !important;
+          }
+          #report-card-print-root .report-card-academic-table {
+            width: 100% !important;
+            table-layout: fixed !important;
+          }
+          #report-card-print-root .report-card-academic-table .report-card-subject-column { width: 20%; }
+          #report-card-print-root .report-card-academic-table .report-card-total-column { width: 9%; }
+          #report-card-print-root .report-card-academic-table .report-card-percentage-column { width: 7%; }
+          #report-card-print-root .report-card-academic-table .report-card-grade-column { width: 8%; }
+          #report-card-print-root .report-card-academic-table .report-card-remark-column { width: 12%; }
+          #report-card-print-root .report-card-academic-table thead { display: table-header-group; }
+          #report-card-print-root .report-card-academic-table tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          #report-card-print-root .report-card-academic-table th,
+          #report-card-print-root .report-card-academic-table td {
+            min-width: 0 !important;
+            padding: 2px 3px !important;
+            font-size: 8px !important;
+            overflow-wrap: anywhere;
+          }
+          #report-card-print-root .report-card-traits-table {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          #report-card-print-root .report-card-traits-table th,
+          #report-card-print-root .report-card-traits-table td {
+            padding: 2px 3px !important;
+            font-size: 8px !important;
+          }
+          #report-card-print-root .report-card-rating { gap: 2px !important; }
+          #report-card-print-root .report-card-rating-box {
+            width: 11px !important;
+            height: 11px !important;
+            border-width: 1px !important;
+          }
+          #report-card-print-root .report-card-rating-box svg {
+            width: 7px;
+            height: 7px;
+          }
         }
       `}</style>
 
@@ -645,8 +655,7 @@ export default function ReportCard({
         {cardMarkup}
       </div>
 
-      {/* Print-only copy, portaled to <body> so `position: fixed` works
-          correctly regardless of any transformed/clipped ancestor. */}
+      {/* Print-only copy, portaled to <body> to avoid clipping in dialog ancestors. */}
       {typeof document !== "undefined" &&
         createPortal(
           <div id="report-card-print-root">{cardMarkup}</div>,
