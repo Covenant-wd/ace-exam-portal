@@ -40,10 +40,10 @@ interface ImplRequest {
 const STATUSES: Status[] = ["New", "Contacted", "In Progress", "Completed"];
 
 const STATUS_CONFIG: Record<Status, { color: string; icon: React.ElementType; bg: string }> = {
-  "New":         { color: "text-blue-700",    bg: "bg-blue-50 border-blue-200",    icon: Zap          },
-  "Contacted":   { color: "text-amber-700",   bg: "bg-amber-50 border-amber-200",  icon: PhoneCall    },
-  "In Progress": { color: "text-violet-700",  bg: "bg-violet-50 border-violet-200",icon: Clock        },
-  "Completed":   { color: "text-emerald-700", bg: "bg-emerald-50 border-emerald-200",icon: CheckCircle2},
+  "New":         { color: "text-[#C16A4B]",  bg: "bg-[#F4F1E9] border-[#D7D2C8]", icon: Zap          },
+  "Contacted":   { color: "text-[#68716C]",  bg: "bg-white border-[#D7D2C8]",     icon: PhoneCall    },
+  "In Progress": { color: "text-[#202724]",  bg: "bg-[#F4F1E9] border-[#D7D2C8]", icon: Clock        },
+  "Completed":   { color: "text-[#68716C]",  bg: "bg-white border-[#D7D2C8]",     icon: CheckCircle2},
 };
 
 const SENTINEL_ALL = "__ALL__";
@@ -54,9 +54,9 @@ function StatCard({ label, value, status }: { label: string; value: number; stat
   const cfg = STATUS_CONFIG[status];
   const Icon = cfg.icon;
   return (
-    <Card className={`border ${cfg.bg}`}>
+    <Card className="border border-[#D7D2C8] bg-white shadow-none">
       <CardContent className="flex items-center gap-4 p-5">
-        <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${cfg.bg} border ${cfg.bg.replace("bg-", "border-")}`}>
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#D7D2C8] bg-[#F4F1E9]">
           <Icon className={`h-5 w-5 ${cfg.color}`} />
         </div>
         <div>
@@ -187,12 +187,12 @@ export default function ImplementationRequests() {
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-violet-600">
-              <ClipboardList className="h-4 w-4 text-white" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#D7D2C8] bg-[#F4F1E9]">
+              <ClipboardList className="h-4 w-4 text-[#C16A4B]" />
             </div>
-            <h1 className="text-2xl font-extrabold text-slate-800 tracking-tight">Implementation Requests</h1>
+            <h1 className="text-2xl font-semibold text-[#202724] tracking-tight">Implementation Requests</h1>
           </div>
-          <p className="text-sm text-slate-500 ml-11">
+          <p className="text-sm text-[#68716C] ml-11">
             Manage all school onboarding and demo requests.
           </p>
         </div>
@@ -223,11 +223,11 @@ export default function ImplementationRequests() {
             placeholder="Search by school, contact, email, location…"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="pl-9 rounded-xl"
+            className="pl-9 rounded-md border-[#D7D2C8] bg-white"
           />
         </div>
         <Select value={filterStatus} onValueChange={setFilterStatus}>
-          <SelectTrigger className="w-[160px] rounded-xl">
+          <SelectTrigger className="w-[160px] rounded-md border-[#D7D2C8] bg-white">
             <SelectValue placeholder="All Statuses" />
           </SelectTrigger>
           <SelectContent>
@@ -240,10 +240,10 @@ export default function ImplementationRequests() {
       </div>
 
       {/* Table */}
-      <Card className="overflow-hidden rounded-2xl border border-slate-200 shadow-sm">
+      <Card className="overflow-hidden rounded-lg border border-[#D7D2C8] bg-white shadow-none">
         {loading ? (
           <div className="flex items-center justify-center py-20">
-            <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+            <Loader2 className="h-8 w-8 animate-spin text-[#C16A4B]" />
           </div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-slate-400">
@@ -255,16 +255,16 @@ export default function ImplementationRequests() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-slate-50 hover:bg-slate-50">
-                  <TableHead className="font-bold text-slate-600">School</TableHead>
-                  <TableHead className="font-bold text-slate-600">Contact</TableHead>
-                  <TableHead className="font-bold text-slate-600">Services</TableHead>
-                  <TableHead className="font-bold text-slate-600">Location</TableHead>
-                  <TableHead className="font-bold text-slate-600">Status</TableHead>
-                  <TableHead className="font-bold text-slate-600">Date</TableHead>
-                  <TableHead className="font-bold text-slate-600 text-right">Actions</TableHead>
+            <Table className="min-w-[1000px]">
+              <TableHeader className="bg-[#F4F1E9]/70">
+                <TableRow className="border-[#D7D2C8] hover:bg-transparent">
+                  <TableHead className="font-semibold text-[#68716C]">School</TableHead>
+                  <TableHead className="font-semibold text-[#68716C]">Contact</TableHead>
+                  <TableHead className="font-semibold text-[#68716C]">Services</TableHead>
+                  <TableHead className="font-semibold text-[#68716C]">Location</TableHead>
+                  <TableHead className="font-semibold text-[#68716C]">Status</TableHead>
+                  <TableHead className="font-semibold text-[#68716C]">Date</TableHead>
+                  <TableHead className="font-semibold text-[#68716C] text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -272,34 +272,34 @@ export default function ImplementationRequests() {
                   const cfg = STATUS_CONFIG[r.status];
                   const StatusIcon = cfg.icon;
                   return (
-                    <TableRow key={r.id} className="hover:bg-slate-50/70 transition-colors">
+                    <TableRow key={r.id} className="border-[#D7D2C8]/70 hover:bg-[#F4F1E9]/40 transition-colors">
                       <TableCell>
                         <div>
-                          <p className="font-bold text-slate-800 text-sm">{r.school_name}</p>
-                          <p className="text-xs text-slate-500">{r.school_type} · {r.student_count} students</p>
+                          <p className="font-semibold text-[#202724] text-sm">{r.school_name}</p>
+                          <p className="text-xs text-[#68716C]">{r.school_type} · {r.student_count} students</p>
                         </div>
                       </TableCell>
                       <TableCell>
                         <div>
-                          <p className="text-sm font-semibold text-slate-700">{r.contact_name}</p>
-                          <p className="text-xs text-slate-500">{r.phone}</p>
+                          <p className="text-sm font-medium text-[#202724]">{r.contact_name}</p>
+                          <p className="text-xs text-[#68716C]">{r.phone}</p>
                         </div>
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1 max-w-[180px]">
                           {r.services_needed.slice(0, 2).map(s => (
-                            <span key={s} className="inline-block rounded-md bg-blue-50 border border-blue-200 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+                            <span key={s} className="inline-block rounded-sm bg-[#F4F1E9] border border-[#D7D2C8] px-2 py-0.5 text-[10px] font-medium text-[#68716C]">
                               {s}
                             </span>
                           ))}
                           {r.services_needed.length > 2 && (
-                            <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                            <span className="inline-block rounded-sm bg-white border border-[#D7D2C8] px-2 py-0.5 text-[10px] font-medium text-[#68716C]">
                               +{r.services_needed.length - 2}
                             </span>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-sm text-slate-600 max-w-[120px] truncate">{r.location}</TableCell>
+                      <TableCell className="text-sm text-[#68716C] max-w-[160px] truncate">{r.location}</TableCell>
                       <TableCell>
                         {/* Inline status selector */}
                         <div className="relative w-[140px]">
@@ -311,7 +311,7 @@ export default function ImplementationRequests() {
                             <select
                               value={r.status}
                               onChange={e => updateStatus(r.id, e.target.value as Status)}
-                              className={`w-full appearance-none rounded-lg border px-3 py-1.5 text-xs font-bold cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-400/30 ${cfg.bg} ${cfg.color}`}
+                              className={`w-full appearance-none rounded-md border px-3 py-1.5 text-xs font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C16A4B]/25 ${cfg.bg} ${cfg.color}`}
                             >
                               {STATUSES.map(s => (
                                 <option key={s} value={s}>{s}</option>
@@ -328,7 +328,7 @@ export default function ImplementationRequests() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-8 w-8 text-blue-600 hover:bg-blue-50"
+                            className="h-8 w-8 text-[#68716C] hover:bg-[#F4F1E9]"
                             onClick={() => openDetail(r)}
                           >
                             <Eye className="h-4 w-4" />
@@ -336,7 +336,7 @@ export default function ImplementationRequests() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-8 w-8 text-red-500 hover:bg-red-50"
+                            className="h-8 w-8 text-[#C16A4B] hover:bg-[#C16A4B]/10"
                             onClick={() => setDeleteId(r.id)}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -354,7 +354,7 @@ export default function ImplementationRequests() {
 
       {/* ── Detail Dialog ── */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-lg border-[#D7D2C8]">
           {selected && (() => {
             const cfg = STATUS_CONFIG[selected.status];
             const StatusIcon = cfg.icon;
@@ -362,8 +362,8 @@ export default function ImplementationRequests() {
               <>
                 <DialogHeader>
                   <DialogTitle className="flex items-center gap-3 text-lg">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-violet-600">
-                      <Building2 className="h-4 w-4 text-white" />
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#D7D2C8] bg-[#F4F1E9]">
+                      <Building2 className="h-4 w-4 text-[#C16A4B]" />
                     </div>
                     {selected.school_name}
                   </DialogTitle>
@@ -378,15 +378,15 @@ export default function ImplementationRequests() {
                       value={selected.status}
                       onChange={e => updateStatus(selected.id, e.target.value as Status)}
                       disabled={updatingId === selected.id}
-                      className={`appearance-none rounded-lg border px-3 py-1.5 text-xs font-bold cursor-pointer focus:outline-none ${cfg.bg} ${cfg.color}`}
+                      className={`appearance-none rounded-md border px-3 py-1.5 text-xs font-medium cursor-pointer focus:outline-none ${cfg.bg} ${cfg.color}`}
                     >
                       {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
                     </select>
-                    {updatingId === selected.id && <Loader2 className="h-4 w-4 animate-spin text-blue-500" />}
+                    {updatingId === selected.id && <Loader2 className="h-4 w-4 animate-spin text-[#C16A4B]" />}
                   </div>
 
                   {/* School info */}
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 divide-y divide-slate-200">
+                  <div className="rounded-lg border border-[#D7D2C8] bg-[#F4F1E9]/50 divide-y divide-[#D7D2C8]">
                     {[
                       { icon: Building2,     label: "School Name",     value: selected.school_name  },
                       { icon: User,          label: "Contact Person",  value: selected.contact_name },
@@ -397,15 +397,15 @@ export default function ImplementationRequests() {
                       { icon: MapPin,        label: "Location",        value: selected.location     },
                     ].map(row => (
                       <div key={row.label} className="flex items-center gap-4 px-4 py-3">
-                        <row.icon className="h-4 w-4 shrink-0 text-slate-400" />
-                        <span className="w-36 shrink-0 text-xs font-semibold text-slate-500">{row.label}</span>
-                        <span className="text-sm text-slate-800 font-medium">{row.value}</span>
+                        <row.icon className="h-4 w-4 shrink-0 text-[#68716C]" />
+                        <span className="w-36 shrink-0 text-xs font-medium text-[#68716C]">{row.label}</span>
+                        <span className="text-sm text-[#202724] font-medium">{row.value}</span>
                       </div>
                     ))}
                     <div className="flex items-start gap-4 px-4 py-3">
-                      <CalendarCheck className="h-4 w-4 shrink-0 text-slate-400 mt-0.5" />
-                      <span className="w-36 shrink-0 text-xs font-semibold text-slate-500">Book Visit</span>
-                      <span className={`text-sm font-semibold ${selected.book_visit ? "text-blue-600" : "text-slate-400"}`}>
+                      <CalendarCheck className="h-4 w-4 shrink-0 text-[#68716C] mt-0.5" />
+                      <span className="w-36 shrink-0 text-xs font-medium text-[#68716C]">Book Visit</span>
+                      <span className={`text-sm font-medium ${selected.book_visit ? "text-[#202724]" : "text-[#68716C]"}`}>
                         {selected.book_visit ? "Yes — Physical Visit Requested" : "No"}
                       </span>
                     </div>
@@ -413,12 +413,12 @@ export default function ImplementationRequests() {
 
                   {/* Services needed */}
                   <div>
-                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Services Needed</p>
+                    <p className="text-xs font-semibold text-[#68716C] uppercase tracking-wider mb-2">Services Needed</p>
                     <div className="flex flex-wrap gap-2">
                       {selected.services_needed.map(s => (
                         <span
                           key={s}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-[#D7D2C8] bg-[#F4F1E9] px-3 py-1 text-xs font-medium text-[#68716C]"
                         >
                           <CheckCircle2 className="h-3 w-3" />
                           {s}
@@ -430,15 +430,15 @@ export default function ImplementationRequests() {
                   {/* Message */}
                   {selected.message && (
                     <div>
-                      <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Message</p>
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-                        <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{selected.message}</p>
+                      <p className="text-xs font-semibold text-[#68716C] uppercase tracking-wider mb-2">Message</p>
+                      <div className="rounded-lg border border-[#D7D2C8] bg-[#F4F1E9]/50 px-4 py-3">
+                        <p className="text-sm text-[#202724] leading-relaxed whitespace-pre-wrap">{selected.message}</p>
                       </div>
                     </div>
                   )}
 
                   {/* Meta */}
-                  <div className="flex flex-wrap gap-4 text-xs text-slate-400">
+                  <div className="flex flex-wrap gap-4 text-xs text-[#68716C]">
                     <span>Submitted: {formatDate(selected.created_at)}</span>
                     <span>Last updated: {formatDate(selected.updated_at)}</span>
                   </div>
@@ -447,31 +447,31 @@ export default function ImplementationRequests() {
                   <div className="flex flex-wrap gap-3 pt-1">
                     <a
                       href={`mailto:${selected.email}`}
-                      className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm"
+                      className="inline-flex items-center gap-2 rounded-md border border-[#D7D2C8] bg-white px-4 py-2.5 text-sm font-medium text-[#202724] hover:bg-[#F4F1E9] transition-colors"
                     >
-                      <Mail className="h-4 w-4 text-blue-500" />
+                      <Mail className="h-4 w-4 text-[#C16A4B]" />
                       Send Email
                     </a>
                     <a
                       href={`tel:${selected.phone}`}
-                      className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm"
+                      className="inline-flex items-center gap-2 rounded-md border border-[#D7D2C8] bg-white px-4 py-2.5 text-sm font-medium text-[#202724] hover:bg-[#F4F1E9] transition-colors"
                     >
-                      <Phone className="h-4 w-4 text-emerald-500" />
+                      <Phone className="h-4 w-4 text-[#68716C]" />
                       Call
                     </a>
                     <a
                       href={`https://wa.me/${selected.phone.replace(/\D/g, "")}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors shadow-sm"
+                      className="inline-flex items-center gap-2 rounded-md border border-[#D7D2C8] bg-[#F4F1E9] px-4 py-2.5 text-sm font-medium text-[#202724] hover:bg-[#D7D2C8]/60 transition-colors"
                     >
-                      <svg viewBox="0 0 24 24" className="h-4 w-4 fill-emerald-600"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                      <svg viewBox="0 0 24 24" className="h-4 w-4 fill-[#68716C]"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
                       WhatsApp
                     </a>
                     <Button
                       variant="outline"
                       size="sm"
-                      className="border-red-200 text-red-600 hover:bg-red-50 rounded-xl gap-2 ml-auto"
+                      className="border-[#C16A4B]/40 text-[#9F5038] hover:bg-[#C16A4B]/10 rounded-md gap-2 ml-auto"
                       onClick={() => { setDetailOpen(false); setDeleteId(selected.id); }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -487,17 +487,17 @@ export default function ImplementationRequests() {
 
       {/* ── Delete confirm dialog ── */}
       <Dialog open={!!deleteId} onOpenChange={v => { if (!v && !deleting) setDeleteId(null); }}>
-        <DialogContent className="max-w-sm rounded-2xl">
+        <DialogContent className="max-w-sm rounded-lg border-[#D7D2C8]">
           <DialogHeader>
-            <DialogTitle className="text-red-600 flex items-center gap-2">
-              <Trash2 className="h-5 w-5" /> Delete Request
+            <DialogTitle className="text-[#9F5038] flex items-center gap-2">
+              <Trash2 className="h-5 w-5 text-[#C16A4B]" /> Delete Request
             </DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-slate-600 mt-1">
+          <p className="text-sm text-[#68716C] mt-1">
             Are you sure you want to permanently delete this implementation request? This action cannot be undone.
           </p>
           <div className="flex justify-end gap-3 mt-4">
-            <Button variant="outline" onClick={() => setDeleteId(null)} disabled={deleting} className="rounded-xl">
+            <Button variant="outline" onClick={() => setDeleteId(null)} disabled={deleting} className="rounded-md border-[#D7D2C8]">
               Cancel
             </Button>
             <Button

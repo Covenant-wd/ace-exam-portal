@@ -7,9 +7,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import academiaLogo from "@/assets/academia-hq-logo.png";
 import { toast } from "sonner";
 import {
-  Loader2, GraduationCap, CheckCircle2, AlertCircle,
+  Loader2, CheckCircle2, AlertCircle,
   XCircle, Clock, Search, ArrowLeft,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,9 +18,9 @@ import { LEGAL_VERSION } from "@/lib/legalContent";
 
 // ── Status check helper ───────────────────────────────────────────────────────
 const STATUS_CONFIG = {
-  pending:  { label: "Under Review",  icon: Clock,        className: "bg-amber-100 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400 border-amber-200" },
-  approved: { label: "Approved",      icon: CheckCircle2, className: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400 border-emerald-200" },
-  rejected: { label: "Rejected",      icon: XCircle,      className: "bg-red-100 text-red-700 dark:bg-red-900/20 dark:text-red-400 border-red-200" },
+  pending:  { label: "Under Review",  icon: Clock,        className: "border-[#C16A4B]/30 bg-[#F4F1E9] text-[#9F5038]" },
+  approved: { label: "Approved",      icon: CheckCircle2, className: "border-[#D7D2C8] bg-[#F4F1E9] text-[#202724]" },
+  rejected: { label: "Rejected",      icon: XCircle,      className: "border-[#D7D2C8] bg-white text-[#68716C]" },
 };
 
 type RequestStatus = "pending" | "approved" | "rejected";
@@ -186,206 +187,226 @@ export default function SchoolRegistration() {
   // ── Success screen ────────────────────────────────────────────────────────
   if (step === "success") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/10 via-background to-secondary/10 p-4">
-        <Card className="w-full max-w-md shadow-xl border-0">
-          <CardContent className="p-8">
-            <div className="text-center space-y-6">
-              <div className="flex justify-center">
-                <div className="h-16 w-16 rounded-full bg-emerald-100 dark:bg-emerald-900/20 flex items-center justify-center">
-                  <CheckCircle2 className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
-                </div>
-              </div>
-
-              <div>
-                <h2 className="text-2xl font-bold mb-2">Registration Submitted</h2>
-                <p className="text-muted-foreground">
-                  Thank you for registering <strong>{formData.school_name}</strong>. We've received your application.
-                </p>
-              </div>
-
-              <div className="rounded-lg bg-blue-50 dark:bg-blue-900/10 p-4 text-left space-y-3">
-                <p className="text-sm font-medium text-muted-foreground mb-1">What happens next:</p>
-                <ol className="text-sm space-y-2 text-muted-foreground list-decimal list-inside">
-                  <li>Our team will review your application</li>
-                  <li>We'll send you an email with approval status</li>
-                  <li>Once approved, you'll receive admin login credentials</li>
-                  <li>You can then start setting up your school</li>
-                </ol>
-              </div>
-
-              <div className="rounded-lg bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-900/30 p-4">
-                <div className="flex gap-3">
-                  <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-500 flex-shrink-0 mt-0.5" />
-                  <p className="text-sm text-amber-700 dark:text-amber-600">
-                    We'll review your application within <strong>24–48 hours</strong>. Check your email ({formData.email}) for updates.
+      <main className="min-h-screen bg-[#F4F1E9] px-4 py-8 text-[#202724] sm:px-6 sm:py-12">
+        <div className="mx-auto w-full max-w-3xl">
+          <div className="mb-8 flex items-center gap-3">
+            <img src={academiaLogo} alt="Academia HQ" className="h-11 w-11 shrink-0 object-contain" />
+            <div>
+              <p className="font-semibold tracking-tight">Academia HQ</p>
+              <p className="text-xs text-[#68716C]">School registration</p>
+            </div>
+          </div>
+          <Card className="rounded-sm border-[#D7D2C8] bg-white shadow-none">
+            <CardContent className="p-5 sm:p-8 lg:p-10">
+              <div className="mb-7 flex items-start gap-4 border-b border-[#D7D2C8] pb-6">
+                <CheckCircle2 className="mt-1 h-6 w-6 shrink-0 text-[#C16A4B]" />
+                <div>
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C16A4B]">Application received</p>
+                  <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Registration submitted</h1>
+                  <p className="mt-2 text-sm leading-6 text-[#68716C]">
+                    Thank you for registering <strong className="text-[#202724]">{formData.school_name}</strong>. We’ve received your application.
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2">
+              <div className="grid gap-7 sm:grid-cols-2">
+                <section>
+                  <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#68716C]">What happens next</h2>
+                  <ol className="space-y-2 text-sm leading-5 text-[#202724]">
+                    <li>01 <span className="ml-2">Our team reviews your application</span></li>
+                    <li>02 <span className="ml-2">We email you with the decision</span></li>
+                    <li>03 <span className="ml-2">Approved schools receive admin access</span></li>
+                  </ol>
+                </section>
+                <div className="border-l-2 border-[#C16A4B] bg-[#F4F1E9]/70 p-4">
+                  <div className="flex gap-3">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#C16A4B]" />
+                    <p className="text-sm leading-5 text-[#68716C]">
+                      Review usually takes <strong className="text-[#202724]">24–48 hours</strong>. Updates will be sent to {formData.email}.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-8 flex flex-col gap-3 border-t border-[#D7D2C8] pt-6 sm:flex-row">
                 <Button
                   variant="outline"
                   onClick={() => { setStep("form"); setActiveTab("status"); setStatusEmail(formData.email); }}
-                  className="w-full"
+                  className="min-h-11 w-full rounded-sm border-[#D7D2C8] bg-white text-[#202724] hover:bg-[#F4F1E9] sm:w-auto"
                 >
                   <Search className="mr-2 h-4 w-4" />
-                  Check Application Status
+                  Check application status
                 </Button>
-                <Button onClick={() => navigate("/")} className="w-full">
+                <Button onClick={() => navigate("/")} className="min-h-11 w-full rounded-sm bg-[#202724] text-white hover:bg-[#171C20] sm:w-auto">
                   Return to Home
                 </Button>
               </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
+        </div>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/10 via-background to-secondary/10 p-4 py-12">
-      <div className="w-full max-w-md space-y-4">
-        {/* Back link */}
-        <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-          <ArrowLeft className="h-4 w-4" />
-          Back to home
-        </Link>
-
-        <Card className="shadow-xl border-0">
-          <CardHeader className="text-center pb-2">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg">
-              <GraduationCap className="h-8 w-8" />
+    <main className="min-h-screen overflow-x-hidden bg-[#F4F1E9] px-4 py-5 text-[#202724] sm:px-6 sm:py-8 lg:px-8">
+      <div className="mx-auto w-full max-w-6xl">
+        <header className="mb-8 flex items-center justify-between border-b border-[#D7D2C8] pb-4 sm:mb-10">
+          <div className="flex min-w-0 items-center gap-3">
+            <img src={academiaLogo} alt="Academia HQ" className="h-10 w-10 shrink-0 object-contain sm:h-12 sm:w-12" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold tracking-tight sm:text-base">Academia HQ</p>
+              <p className="text-[10px] uppercase tracking-[0.16em] text-[#68716C]">School registration</p>
             </div>
-            <CardTitle className="text-2xl font-bold">Academia HQ</CardTitle>
-            <CardDescription>School registration portal</CardDescription>
-          </CardHeader>
+          </div>
+          <Link to="/" className="inline-flex shrink-0 items-center gap-1.5 py-2 pl-2 text-xs font-medium text-[#68716C] transition-colors hover:text-[#202724] sm:text-sm">
+            <ArrowLeft className="h-4 w-4" />
+            <span className="hidden sm:inline">Back to home</span>
+            <span className="sm:hidden">Home</span>
+          </Link>
+        </header>
 
-          <CardContent>
-            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "register" | "status")}>
-              <TabsList className="w-full mb-6">
-                <TabsTrigger value="register" className="flex-1">Register School</TabsTrigger>
-                <TabsTrigger value="status"   className="flex-1">Check Status</TabsTrigger>
-              </TabsList>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] lg:gap-12">
+          <aside className="lg:sticky lg:top-8">
+            <h1 className="max-w-xl text-3xl font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">
+            Register Your School
+            </h1>
+            <p className="mt-4 max-w-lg text-sm leading-6 text-[#68716C] sm:text-base sm:leading-7">
+              Tell us a little about your school. Our team will review your application and help you take the next step with Academia HQ.
+            </p>
+            <div className="mt-6 border-y border-[#D7D2C8] py-4 sm:mt-8">
+              <div className="pr-3">
+                <p className="text-xs font-semibold text-[#202724]">24–48 hours</p>
+                <p className="mt-1 text-[11px] leading-4 text-[#68716C]">Typical review time</p>
+              </div>
+            </div>
+          </aside>
 
-              {/* ── Registration Tab ── */}
-              <TabsContent value="register">
-                <form onSubmit={handleSubmit} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="school_name">School Name <span className="text-destructive">*</span></Label>
-                    <Input id="school_name" name="school_name" value={formData.school_name} onChange={handleChange} placeholder="e.g., Excellent Academy" required />
-                  </div>
+          <section aria-label="School registration form" className="min-w-0">
+            <Card className="rounded-sm border-[#D7D2C8] bg-white shadow-none">
+              <CardHeader className="border-b border-[#D7D2C8] px-4 py-5 sm:px-6 lg:px-8">
+                <div className="flex flex-col gap-1">
+                  <CardDescription className="text-sm text-[#68716C]">Complete the details below to submit an application.</CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent className="px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7">
+                <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "register" | "status")}>
+                  <TabsList className="mb-6 grid h-11 w-full grid-cols-2 rounded-sm bg-[#F4F1E9] p-1">
+                    <TabsTrigger value="register" className="rounded-sm text-xs data-[state=active]:bg-white data-[state=active]:text-[#202724] data-[state=active]:shadow-none sm:text-sm">Register School</TabsTrigger>
+                    <TabsTrigger value="status" className="rounded-sm text-xs data-[state=active]:bg-white data-[state=active]:text-[#202724] data-[state=active]:shadow-none sm:text-sm">Check Status</TabsTrigger>
+                  </TabsList>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="contact_person">Contact Person <span className="text-destructive">*</span></Label>
-                    <Input id="contact_person" name="contact_person" value={formData.contact_person} onChange={handleChange} placeholder="e.g., John Doe" required />
-                  </div>
+                  <TabsContent value="register">
+                    <form onSubmit={handleSubmit} className="space-y-6">
+                      <fieldset className="space-y-4">
+                        <legend className="mb-3 w-full border-b border-[#D7D2C8] pb-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#68716C]">School information</legend>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <div className="space-y-2 sm:col-span-2">
+                            <Label htmlFor="school_name">School Name <span className="text-[#C16A4B]">*</span></Label>
+                            <Input id="school_name" name="school_name" value={formData.school_name} onChange={handleChange} placeholder="e.g., Excellent Academy" required className="min-h-11 rounded-sm border-[#D7D2C8] bg-white text-base focus-visible:ring-[#C16A4B] sm:text-sm" />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="website">School Website (optional)</Label>
+                            <Input id="website" name="website" type="url" value={formData.website} onChange={handleChange} placeholder="https://yourschool.com" className="min-h-11 rounded-sm border-[#D7D2C8] bg-white text-base focus-visible:ring-[#C16A4B] sm:text-sm" />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="address">School Address</Label>
+                            <Input id="address" name="address" value={formData.address} onChange={handleChange} placeholder="123 Education Street, Lagos" className="min-h-11 rounded-sm border-[#D7D2C8] bg-white text-base focus-visible:ring-[#C16A4B] sm:text-sm" />
+                          </div>
+                        </div>
+                      </fieldset>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="email">Email Address <span className="text-destructive">*</span></Label>
-                    <Input id="email" name="email" type="email" value={formData.email} onChange={handleChange} placeholder="principal@school.com" required />
-                    <p className="text-xs text-muted-foreground">We'll send approval updates to this email</p>
-                  </div>
+                      <fieldset className="space-y-4">
+                        <legend className="mb-3 w-full border-b border-[#D7D2C8] pb-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#68716C]">Primary contact</legend>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <div className="space-y-2">
+                            <Label htmlFor="contact_person">Contact Person <span className="text-[#C16A4B]">*</span></Label>
+                            <Input id="contact_person" name="contact_person" value={formData.contact_person} onChange={handleChange} placeholder="e.g., John Doe" required className="min-h-11 rounded-sm border-[#D7D2C8] bg-white text-base focus-visible:ring-[#C16A4B] sm:text-sm" />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="phone">Phone Number</Label>
+                            <Input id="phone" name="phone" type="tel" value={formData.phone} onChange={handleChange} placeholder="+234-903-958-0317" className="min-h-11 rounded-sm border-[#D7D2C8] bg-white text-base focus-visible:ring-[#C16A4B] sm:text-sm" />
+                          </div>
+                          <div className="space-y-2 sm:col-span-2">
+                            <Label htmlFor="email">Email Address <span className="text-[#C16A4B]">*</span></Label>
+                            <Input id="email" name="email" type="email" value={formData.email} onChange={handleChange} placeholder="principal@school.com" required className="min-h-11 rounded-sm border-[#D7D2C8] bg-white text-base focus-visible:ring-[#C16A4B] sm:text-sm" />
+                            <p className="text-xs leading-5 text-[#68716C]">We’ll send application updates to this email.</p>
+                          </div>
+                        </div>
+                      </fieldset>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="phone">Phone Number</Label>
-                    <Input id="phone" name="phone" type="tel" value={formData.phone} onChange={handleChange} placeholder="+234-903-958-0317" />
-                  </div>
+                      <div className="border-l-2 border-[#C16A4B] bg-[#F4F1E9]/70 px-4 py-3 text-xs leading-5 text-[#68716C]">
+                        Applications are reviewed by our team, usually within 24–48 hours. If approved, you’ll receive the information needed to set up your school.
+                      </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="address">School Address</Label>
-                    <Input id="address" name="address" value={formData.address} onChange={handleChange} placeholder="123 Education Street, Lagos" />
-                  </div>
+                      <div className="flex items-start gap-3 border-t border-[#D7D2C8] pt-4">
+                        <Checkbox
+                          id="accept_legal"
+                          checked={acceptedLegal}
+                          onCheckedChange={(checked) => setAcceptedLegal(checked === true)}
+                          aria-required="true"
+                          className="mt-1"
+                        />
+                        <div className="space-y-1">
+                          <Label htmlFor="accept_legal" className="cursor-pointer text-sm font-normal leading-6 text-[#202724]">
+                            I have read and agree to the{" "}
+                            <Link to="/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="font-medium text-[#9F5038] underline underline-offset-2">Terms and Conditions</Link>
+                            {" "}and the{" "}
+                            <Link to="/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-medium text-[#9F5038] underline underline-offset-2">Privacy Policy</Link>
+                            {" "}on behalf of my school. <span className="text-[#C16A4B]">*</span>
+                          </Label>
+                          <p className="text-xs leading-5 text-[#68716C]">The documents open in a new tab, so your form stays here.</p>
+                        </div>
+                      </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="website">School Website (optional)</Label>
-                    <Input id="website" name="website" type="url" value={formData.website} onChange={handleChange} placeholder="https://yourschool.com" />
-                  </div>
+                      <Button type="submit" disabled={loading || !acceptedLegal} className="min-h-12 w-full rounded-sm bg-[#202724] text-white hover:bg-[#171C20]" size="lg">
+                        {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Submitting…</> : "Submit Registration"}
+                      </Button>
+                    </form>
+                  </TabsContent>
 
-                  <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground space-y-1">
-                    <p><strong>Note:</strong> Your registration will be reviewed by our admin team within 24–48 hours.</p>
-                    <p>Once approved, you'll receive login credentials to start configuring your school dashboard.</p>
-                  </div>
+                  <TabsContent value="status">
+                    <form onSubmit={handleStatusCheck} className="space-y-5">
+                      <div className="space-y-2">
+                        <Label htmlFor="status-email">Email Address Used to Register</Label>
+                        <Input
+                          id="status-email"
+                          type="email"
+                          value={statusEmail}
+                          onChange={e => setStatusEmail(e.target.value)}
+                          placeholder="principal@school.com"
+                          required
+                          className="min-h-11 rounded-sm border-[#D7D2C8] bg-white text-base focus-visible:ring-[#C16A4B] sm:text-sm"
+                        />
+                      </div>
 
-                  <div className="flex items-start gap-3 rounded-lg border p-3">
-                    <Checkbox
-                      id="accept_legal"
-                      checked={acceptedLegal}
-                      onCheckedChange={(checked) => setAcceptedLegal(checked === true)}
-                      aria-required="true"
-                      className="mt-0.5"
-                    />
-                    <div className="space-y-1">
-                      <Label htmlFor="accept_legal" className="text-sm font-normal leading-snug cursor-pointer">
-                        I have read and agree to the{" "}
-                        <Link
-                          to="/terms-and-conditions"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-medium text-primary underline underline-offset-2"
-                        >
-                          Terms and Conditions
-                        </Link>{" "}
-                        and the{" "}
-                        <Link
-                          to="/privacy-policy"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-medium text-primary underline underline-offset-2"
-                        >
-                          Privacy Policy
-                        </Link>{" "}
-                        on behalf of my school. <span className="text-destructive">*</span>
-                      </Label>
-                      <p className="text-xs text-muted-foreground">Opens in a new tab, so you won't lose your form.</p>
-                    </div>
-                  </div>
+                      <Button type="submit" disabled={statusLoading} className="min-h-12 w-full rounded-sm bg-[#202724] text-white hover:bg-[#171C20]">
+                        {statusLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Checking…</> : <><Search className="mr-2 h-4 w-4" />Check Status</>}
+                      </Button>
+                    </form>
 
-                  <Button type="submit" disabled={loading || !acceptedLegal} className="w-full" size="lg">
-                    {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Submitting…</> : "Submit Registration"}
-                  </Button>
-                </form>
-              </TabsContent>
-
-              {/* ── Status Tab ── */}
-              <TabsContent value="status">
-                <form onSubmit={handleStatusCheck} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="status-email">Email Address Used to Register</Label>
-                    <Input
-                      id="status-email"
-                      type="email"
-                      value={statusEmail}
-                      onChange={e => setStatusEmail(e.target.value)}
-                      placeholder="principal@school.com"
-                      required
-                    />
-                  </div>
-
-                  <Button type="submit" disabled={statusLoading} className="w-full">
-                    {statusLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Checking…</> : <><Search className="mr-2 h-4 w-4" />Check Status</>}
-                  </Button>
-                </form>
-
-                {statusChecked && (
-                  <div className="mt-6">
-                    {statusResult ? (
-                      <StatusCard result={statusResult} />
-                    ) : (
-                      <div className="rounded-lg border border-dashed p-6 text-center">
-                        <p className="text-sm text-muted-foreground">No registration found for this email address.</p>
-                        <Button variant="link" size="sm" className="mt-1" onClick={() => setActiveTab("register")}>
-                          Submit a new registration
-                        </Button>
+                    {statusChecked && (
+                      <div className="mt-6 border-t border-[#D7D2C8] pt-5">
+                        {statusResult ? (
+                          <StatusCard result={statusResult} />
+                        ) : (
+                          <div className="border border-dashed border-[#D7D2C8] p-5 text-center">
+                            <p className="text-sm text-[#68716C]">No registration found for this email address.</p>
+                            <Button variant="link" size="sm" className="mt-1 text-[#9F5038]" onClick={() => setActiveTab("register")}>
+                              Submit a new registration
+                            </Button>
+                          </div>
+                        )}
                       </div>
                     )}
-                  </div>
-                )}
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
+                  </TabsContent>
+                </Tabs>
+              </CardContent>
+            </Card>
+          </section>
+        </div>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -412,24 +433,24 @@ function StatusCard({ result }: { result: StatusResult }) {
       </div>
 
       {result.status === "pending" && (
-        <div className="rounded-lg bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-900/30 p-3 flex gap-2">
-          <Clock className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-          <p className="text-sm text-amber-700 dark:text-amber-500">Your application is currently being reviewed. We'll notify you by email once a decision is made.</p>
+        <div className="flex gap-2 border-l-2 border-[#C16A4B] bg-[#F4F1E9]/70 p-3">
+          <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#C16A4B]" />
+          <p className="text-sm text-[#68716C]">Your application is currently being reviewed. We’ll notify you by email once a decision is made.</p>
         </div>
       )}
 
       {result.status === "approved" && (
-        <div className="rounded-lg bg-emerald-50 dark:bg-emerald-900/10 border border-emerald-200 dark:border-emerald-900/30 p-3 flex gap-2">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-          <p className="text-sm text-emerald-700 dark:text-emerald-500">Your school has been approved! Check your email for login credentials.</p>
+        <div className="flex gap-2 border-l-2 border-[#68716C] bg-[#F4F1E9]/70 p-3">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#68716C]" />
+          <p className="text-sm text-[#202724]">Your school has been approved! Check your email for login credentials.</p>
         </div>
       )}
 
       {result.status === "rejected" && (
-        <div className="rounded-lg bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/30 p-3 flex gap-2">
-          <XCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
-          <div className="text-sm text-red-700 dark:text-red-400">
-            <p className="font-medium mb-1">Application not approved.</p>
+        <div className="flex gap-2 border-l-2 border-[#D7D2C8] bg-[#F4F1E9]/70 p-3">
+          <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#68716C]" />
+          <div className="text-sm text-[#68716C]">
+            <p className="mb-1 font-medium text-[#202724]">Application not approved.</p>
             {result.rejection_reason && <p>{result.rejection_reason}</p>}
             <p className="mt-1 text-xs opacity-80">Contact support if you believe this is an error.</p>
           </div>

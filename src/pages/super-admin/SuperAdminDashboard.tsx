@@ -1,10 +1,9 @@
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -14,8 +13,7 @@ import { toast } from "sonner";
 import { sendAdminWelcomeEmail } from "@/lib/email";
 import {
   Loader2, Plus, School, Users, Copy, Trash2, Edit,
-  ShieldCheck, ShieldX, ShieldAlert, TrendingUp, Calendar,
-  CreditCard, AlertTriangle, CheckCircle2, Clock, RefreshCw,
+  ShieldCheck, ShieldX, CreditCard, RefreshCw,
 } from "lucide-react";
 import { StatusBadge } from "@/components/SubscriptionComponents";
 import type { SubscriptionStatus, SubscriptionPlan } from "@/hooks/useSubscription";
@@ -42,9 +40,21 @@ interface SchoolItem {
 const PLAN_OPTIONS: SubscriptionPlan[] = ["trial", "basic", "standard", "premium"];
 const STATUS_OPTIONS: SubscriptionStatus[] = ["active", "grace", "restricted", "suspended"];
 
+interface PlatformTotals {
+  accounts: number | null;
+  students: number | null;
+  instructors: number | null;
+  pendingRegistrations: number | null;
+}
+
 export default function SuperAdminDashboard() {
-  const { user } = useAuth();
   const [schools,  setSchools]  = useState<SchoolItem[]>([]);
+  const [platformTotals, setPlatformTotals] = useState<PlatformTotals>({
+    accounts: null,
+    students: null,
+    instructors: null,
+    pendingRegistrations: null,
+  });
   const [loading,  setLoading]  = useState(true);
   const [search,   setSearch]   = useState("");
   const [tab,      setTab]      = useState("all");
@@ -118,6 +128,35 @@ export default function SuperAdminDashboard() {
 
   useEffect(() => { fetchSchools(); }, [fetchSchools]);
 
+  useEffect(() => {
+    const fetchPlatformTotals = async () => {
+      const [accounts, students, instructors, registrations] = await Promise.all([
+        supabase.from("profiles").select("user_id", { count: "exact", head: true }),
+        supabase.from("user_roles").select("user_id", { count: "exact", head: true }).eq("role", "student"),
+        supabase.from("user_roles").select("user_id", { count: "exact", head: true }).eq("role", "instructor"),
+        supabase.from("school_registration_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      ]);
+
+      const errors = [
+        ["Registered users", accounts.error],
+        ["Students", students.error],
+        ["Instructors", instructors.error],
+        ["Pending registration requests", registrations.error],
+      ] as const;
+      errors.forEach(([label, error]) => {
+        if (error) toast.error(`Could not load ${label.toLowerCase()}: ${error.message}`);
+      });
+
+      setPlatformTotals({
+        accounts: accounts.error ? null : accounts.count,
+        students: students.error ? null : students.count,
+        instructors: instructors.error ? null : instructors.count,
+        pendingRegistrations: registrations.error ? null : registrations.count,
+      });
+    };
+    fetchPlatformTotals();
+  }, []);
+
   // ── Dashboard metrics ──────────────────────────────────────────
   const metrics = {
     total:      schools.length,
@@ -126,6 +165,7 @@ export default function SuperAdminDashboard() {
     restricted: schools.filter(s => s.stored_status === "restricted").length,
     suspended:  schools.filter(s => s.stored_status === "suspended").length,
     expiringSoon: schools.filter(s => s.days_until_expiry !== null && s.days_until_expiry >= 0 && s.days_until_expiry <= 14).length,
+    latestPayments: schools.reduce((total, school) => total + (school.last_amount_paid || 0), 0),
   };
 
   // ── Filter logic ───────────────────────────────────────────────
@@ -265,71 +305,75 @@ export default function SuperAdminDashboard() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
 
-      {/* Header */}
-      <div className="flex items-center justify-between">
+      <section className="flex flex-col justify-between gap-5 border-b border-[#D7D2C8] pb-6 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-3xl font-bold">Schools</h1>
-          <p className="text-muted-foreground text-sm">Manage all schools and subscriptions</p>
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#C16A4B]">Platform overview</p>
+          <h1 className="text-3xl font-semibold tracking-tight text-[#202724] sm:text-4xl">Schools</h1>
+          <p className="mt-2 max-w-xl text-sm text-[#68716C]">A live view of institutions, account activity and subscription health across Academia HQ.</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={fetchSchools}>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" className="rounded-sm border-[#C7C1B6] bg-transparent text-[#202724] hover:bg-[#E9E4DA]" onClick={fetchSchools}>
             <RefreshCw className="h-4 w-4 mr-1.5" /> Refresh
           </Button>
-          <Button onClick={openNew}>
+          <Button className="rounded-sm bg-[#202724] text-[#F4F1E9] hover:bg-[#171C20]" onClick={openNew}>
             <Plus className="mr-2 h-4 w-4" /> Add School
           </Button>
         </div>
-      </div>
+      </section>
 
-      {/* Metric cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <section aria-label="Platform totals">
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#68716C]">Platform at a glance</h2>
+          <span className="text-xs text-[#68716C]">Live figures</span>
+        </div>
+        <dl className="grid grid-cols-2 border-y border-[#D7D2C8] sm:grid-cols-3 lg:grid-cols-6">
         {[
-          { label: "Total",       value: metrics.total,       icon: School,       color: "bg-blue-50 dark:bg-blue-900/20 text-blue-600",       iconBg: "bg-blue-100 dark:bg-blue-900/40" },
-          { label: "Active",      value: metrics.active,      icon: CheckCircle2, color: "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600", iconBg: "bg-emerald-100 dark:bg-emerald-900/40" },
-          { label: "Grace",       value: metrics.grace,       icon: Clock,        color: "bg-amber-50 dark:bg-amber-900/20 text-amber-600",     iconBg: "bg-amber-100 dark:bg-amber-900/40" },
-          { label: "Restricted",  value: metrics.restricted,  icon: ShieldAlert,  color: "bg-orange-50 dark:bg-orange-900/20 text-orange-600",  iconBg: "bg-orange-100 dark:bg-orange-900/40" },
-          { label: "Suspended",   value: metrics.suspended,   icon: ShieldX,      color: "bg-red-50 dark:bg-red-900/20 text-red-600",           iconBg: "bg-red-100 dark:bg-red-900/40" },
-          { label: "Exp. Soon",   value: metrics.expiringSoon, icon: AlertTriangle, color: "bg-purple-50 dark:bg-purple-900/20 text-purple-600", iconBg: "bg-purple-100 dark:bg-purple-900/40" },
+          { label: "Schools", value: metrics.total },
+          { label: "Registered users", value: platformTotals.accounts },
+          { label: "Students", value: platformTotals.students },
+          { label: "Instructors", value: platformTotals.instructors },
+          { label: "Pending requests", value: platformTotals.pendingRegistrations },
+          { label: "Latest payments", value: `₦${metrics.latestPayments.toLocaleString()}` },
         ].map(m => (
-          <Card key={m.label} className="border-0 shadow-sm cursor-pointer hover:-translate-y-0.5 transition-transform" onClick={() => setTab(m.label.toLowerCase().split(" ")[0])}>
-            <CardContent className={`flex items-center gap-3 p-4 rounded-xl ${m.color}`}>
-              <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${m.iconBg}`}>
-                <m.icon className="h-4 w-4" />
-              </div>
-              <div>
-                <p className="text-xl font-extrabold leading-none">{m.value}</p>
-                <p className="text-xs opacity-70 mt-0.5">{m.label}</p>
-              </div>
-            </CardContent>
-          </Card>
+          <div key={m.label} className="border-b border-[#D7D2C8] px-3 py-4 sm:px-4 lg:border-b-0 lg:border-r lg:last:border-r-0">
+            <dt className="min-h-8 text-[11px] leading-4 text-[#68716C]">{m.label}</dt>
+            <dd className="mt-1 text-2xl font-semibold tracking-tight text-[#202724] tabular-nums">
+              {m.value === null ? "—" : m.value}
+            </dd>
+            {m.label === "Latest payments" && <p className="mt-1 text-[10px] leading-4 text-[#68716C]">Sum of recorded latest school payments</p>}
+          </div>
         ))}
-      </div>
+        </dl>
+      </section>
 
       {/* Filter tabs + search */}
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="flex flex-col gap-3 border-b border-[#D7D2C8] pb-4 sm:flex-row sm:items-center">
         <div className="flex-1">
           <Input
             placeholder="Search schools..."
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="max-w-sm"
+            className="max-w-sm rounded-sm border-[#D7D2C8] bg-white/70 focus-visible:ring-[#C16A4B]"
           />
         </div>
         <Tabs value={tab} onValueChange={setTab} className="w-full sm:w-auto">
-          <TabsList>
-            <TabsTrigger value="all">All</TabsTrigger>
-            <TabsTrigger value="active">Active</TabsTrigger>
-            <TabsTrigger value="grace">Grace</TabsTrigger>
-            <TabsTrigger value="restricted">Restricted</TabsTrigger>
-            <TabsTrigger value="suspended">Suspended</TabsTrigger>
+          <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-sm bg-transparent p-0 sm:w-auto">
+            <TabsTrigger value="all" className="rounded-sm px-2.5 text-xs text-[#68716C] data-[state=active]:bg-[#202724] data-[state=active]:text-[#F4F1E9]">All <span className="ml-1 tabular-nums">{metrics.total}</span></TabsTrigger>
+            <TabsTrigger value="active" className="rounded-sm px-2.5 text-xs text-[#68716C] data-[state=active]:bg-[#202724] data-[state=active]:text-[#F4F1E9]">Active <span className="ml-1 tabular-nums">{metrics.active}</span></TabsTrigger>
+            <TabsTrigger value="grace" className="rounded-sm px-2.5 text-xs text-[#68716C] data-[state=active]:bg-[#202724] data-[state=active]:text-[#F4F1E9]">Grace <span className="ml-1 tabular-nums">{metrics.grace}</span></TabsTrigger>
+            <TabsTrigger value="restricted" className="rounded-sm px-2.5 text-xs text-[#68716C] data-[state=active]:bg-[#202724] data-[state=active]:text-[#F4F1E9]">Restricted <span className="ml-1 tabular-nums">{metrics.restricted}</span></TabsTrigger>
+            <TabsTrigger value="suspended" className="rounded-sm px-2.5 text-xs text-[#68716C] data-[state=active]:bg-[#202724] data-[state=active]:text-[#F4F1E9]">Suspended <span className="ml-1 tabular-nums">{metrics.suspended}</span></TabsTrigger>
           </TabsList>
         </Tabs>
+        <p className="text-right text-xs text-[#68716C] sm:whitespace-nowrap">
+          {metrics.expiringSoon} subscriptions nearing expiry
+        </p>
       </div>
 
       {/* Main schools table */}
-      <Card className="border-0 shadow-md">
+      <Card className="overflow-hidden rounded-sm border border-[#D7D2C8] bg-white/70 shadow-none">
         <CardContent className="p-0">
           <Table>
             <TableHeader>
@@ -353,17 +397,17 @@ export default function SuperAdminDashboard() {
               ) : (
                 filtered.map(school => {
                   const status = school.stored_status as SubscriptionStatus;
-                  const rowClass = status === "suspended" ? "bg-red-50/30 dark:bg-red-950/10" :
-                                   status === "restricted" ? "bg-orange-50/20 dark:bg-orange-950/10" :
-                                   status === "grace" ? "bg-amber-50/20 dark:bg-amber-950/10" : "";
+                  const rowClass = status === "suspended" ? "bg-[#F7E8E1]/60" :
+                                   status === "restricted" ? "bg-[#F4F1E9]/70" :
+                                   status === "grace" ? "bg-[#F5EEE4]/70" : "";
                   return (
                     <TableRow key={school.id} className={rowClass}>
                       <TableCell>
                         <div className="flex items-center gap-3">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 overflow-hidden">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden bg-[#E9E4DA]">
                             {school.logo_url
                               ? <img src={school.logo_url} alt="" className="h-full w-full object-contain" />
-                              : <School className="h-4 w-4 text-primary" />
+                              : <School className="h-4 w-4 text-[#68716C]" />
                             }
                           </div>
                           <div>
@@ -375,7 +419,7 @@ export default function SuperAdminDashboard() {
                       <TableCell>
                         <span className="capitalize text-sm font-medium">{school.subscription_plan}</span>
                         {school.last_amount_paid > 0 && (
-                          <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-0.5">
+                          <p className="text-xs font-medium text-[#A45035] mt-0.5">
                             ₦{school.last_amount_paid.toLocaleString()}
                           </p>
                         )}

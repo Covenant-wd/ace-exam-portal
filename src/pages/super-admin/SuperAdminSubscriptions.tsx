@@ -158,13 +158,13 @@ export default function SuperAdminSubscriptions() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-[#202724]">
 
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Payment History</h1>
-          <p className="text-muted-foreground text-sm">
+          <h1 className="text-3xl font-semibold tracking-tight text-[#202724]">Payment History</h1>
+          <p className="text-[#68716C] text-sm">
             Full audit log of all subscription payments and changes.{" "}
             <span className="font-medium">To update a school's subscription, go to the Schools page.</span>
           </p>
@@ -177,17 +177,17 @@ export default function SuperAdminSubscriptions() {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {[
-          { label: "Total Revenue",    value: `₦${kpis.totalRevenue.toLocaleString()}`,  icon: DollarSign,    color: "text-emerald-600 dark:text-emerald-400" },
-          { label: "This Month",       value: `₦${kpis.monthRevenue.toLocaleString()}`,  icon: TrendingUp,    color: "text-blue-600 dark:text-blue-400" },
-          { label: "Total Payments",   value: kpis.totalPayments,                         icon: Receipt,       color: "text-indigo-600 dark:text-indigo-400" },
-          { label: "Expiring in 14d",  value: kpis.expiringSoon,                          icon: Clock,         color: "text-amber-600 dark:text-amber-400" },
-          { label: "Overdue",          value: kpis.overdue,                               icon: AlertTriangle, color: "text-red-600 dark:text-red-400" },
+          { label: "Total Revenue",    value: `₦${kpis.totalRevenue.toLocaleString()}`,  icon: DollarSign,    color: "text-[#202724]" },
+          { label: "This Month",       value: `₦${kpis.monthRevenue.toLocaleString()}`,  icon: TrendingUp,    color: "text-[#202724]" },
+          { label: "Total Payments",   value: kpis.totalPayments,                         icon: Receipt,       color: "text-[#202724]" },
+          { label: "Expiring in 14d",  value: kpis.expiringSoon,                          icon: Clock,         color: "text-[#C16A4B]" },
+          { label: "Overdue",          value: kpis.overdue,                               icon: AlertTriangle, color: "text-[#C16A4B]" },
         ].map(c => (
-          <Card key={c.label} className="shadow-sm">
+          <Card key={c.label} className="border-[#D7D2C8] bg-white shadow-none">
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-2">
                 <c.icon className={`h-4 w-4 ${c.color}`} />
-                <span className="text-xs text-muted-foreground">{c.label}</span>
+                <span className="text-xs text-[#68716C]">{c.label}</span>
               </div>
               <p className={`text-2xl font-bold leading-none ${c.color}`}>{c.value}</p>
             </CardContent>
@@ -197,17 +197,17 @@ export default function SuperAdminSubscriptions() {
 
       {/* Expiry Warnings — schools needing attention */}
       {summary.filter(s => ["restricted","suspended"].includes(s.subscription_status)).length > 0 && (
-        <Card className="border-red-200 dark:border-red-800 shadow-sm">
+        <Card className="border-[#C16A4B]/30 bg-white shadow-none">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold text-red-700 dark:text-red-400 flex items-center gap-2">
-              <ShieldOff className="h-4 w-4" />
+            <CardTitle className="text-sm font-semibold text-[#9F5038] flex items-center gap-2">
+              <ShieldOff className="h-4 w-4 text-[#C16A4B]" />
               Schools Needing Immediate Attention
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
+            <Table className="min-w-[700px]">
+            <TableHeader className="bg-[#F4F1E9]/70">
+              <TableRow className="border-[#D7D2C8] hover:bg-transparent">
                   <TableHead>School</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Expiry</TableHead>
@@ -219,15 +219,15 @@ export default function SuperAdminSubscriptions() {
                 {summary
                   .filter(s => s.subscription_status === "restricted" || s.subscription_status === "suspended")
                   .map(s => (
-                    <TableRow key={s.id}>
+                    <TableRow key={s.id} className="border-[#D7D2C8]/70">
                       <TableCell className="font-medium text-sm">{s.name}</TableCell>
                       <TableCell><StatusBadge status={s.subscription_status} /></TableCell>
                       <TableCell className="text-sm text-muted-foreground">{fmt(s.expiry_date)}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">{fmt(s.last_payment_date)}</TableCell>
                       <TableCell className="text-sm">
                         {s.last_amount_paid > 0
-                          ? <span className="text-emerald-600 dark:text-emerald-400 font-medium">₦{s.last_amount_paid.toLocaleString()}</span>
-                          : <span className="text-muted-foreground">No payment</span>
+                          ? <span className="text-[#202724] font-medium">₦{s.last_amount_paid.toLocaleString()}</span>
+                          : <span className="text-[#68716C]">No payment</span>
                         }
                       </TableCell>
                     </TableRow>
@@ -244,10 +244,10 @@ export default function SuperAdminSubscriptions() {
           placeholder="Search by school or reference…"
           value={search}
           onChange={e => setSearch(e.target.value)}
-          className="max-w-xs"
+          className="max-w-xs border-[#D7D2C8] bg-white"
         />
         <Select value={filter} onValueChange={setFilter}>
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-44 border-[#D7D2C8] bg-white">
             <SelectValue placeholder="All statuses" />
           </SelectTrigger>
           <SelectContent>
@@ -264,11 +264,11 @@ export default function SuperAdminSubscriptions() {
       </div>
 
       {/* Payment History Table */}
-      <Card className="shadow-sm overflow-hidden">
+      <Card className="overflow-hidden border-[#D7D2C8] bg-white shadow-none">
         <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-muted/40">
+            <Table className="min-w-[980px]">
+            <TableHeader className="bg-[#F4F1E9]/70">
+              <TableRow className="border-[#D7D2C8] hover:bg-transparent">
                 <TableHead>School</TableHead>
                 <TableHead>Plan</TableHead>
                 <TableHead>Status at Time</TableHead>
@@ -287,7 +287,7 @@ export default function SuperAdminSubscriptions() {
                   </TableCell>
                 </TableRow>
               ) : filtered.map(r => (
-                <TableRow key={r.id}>
+                <TableRow key={r.id} className="border-[#D7D2C8]/70">
                   <TableCell>
                     <p className="font-medium text-sm">{r.school_name}</p>
                     <p className="text-xs text-muted-foreground">{r.school_slug}</p>
@@ -302,7 +302,7 @@ export default function SuperAdminSubscriptions() {
                   <TableCell className="text-sm text-muted-foreground">{fmt(r.expiry_date)}</TableCell>
                   <TableCell className="text-sm font-medium">
                     {r.amount_paid > 0
-                      ? <span className="text-emerald-700 dark:text-emerald-400">₦{r.amount_paid.toLocaleString()}</span>
+                      ? <span className="text-[#202724]">₦{r.amount_paid.toLocaleString()}</span>
                       : <span className="text-muted-foreground">—</span>
                     }
                   </TableCell>

@@ -31,10 +31,10 @@ interface SchoolItem {
 }
 
 const roleBadge: Record<string, string> = {
-  admin:      "bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300",
-  instructor: "bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300",
-  student:    "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
-  parent:     "bg-pink-100 text-pink-700 dark:bg-pink-500/20 dark:text-pink-300",
+  admin:      "border border-[#D7D2C8] bg-[#F4F1E9] text-[#202724]",
+  instructor: "border border-[#D7D2C8] bg-[#F4F1E9] text-[#68716C]",
+  student:    "border border-[#D7D2C8] bg-[#F4F1E9] text-[#68716C]",
+  parent:     "border border-[#D7D2C8] bg-[#F4F1E9] text-[#68716C]",
 };
 
 export default function SuperAdminUsers() {
@@ -240,14 +240,14 @@ export default function SuperAdminUsers() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-[#202724]">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">All Users</h1>
-          <p className="text-muted-foreground mt-1">View, edit and permanently delete users across all schools</p>
+          <h1 className="text-3xl font-semibold tracking-tight text-[#202724]">All Users</h1>
+          <p className="text-[#68716C] mt-1">View, edit and permanently delete users across all schools</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row gap-2">
           <Button
             variant="outline"
             disabled={selectedIds.size === 0}
@@ -266,15 +266,15 @@ export default function SuperAdminUsers() {
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {[
-          { label: "Total",       value: counts.total,       color: "bg-gray-100 dark:bg-white/5",           text: "text-gray-700 dark:text-white" },
-          { label: "Admins",      value: counts.admin,       color: "bg-violet-50 dark:bg-violet-500/10",    text: "text-violet-700 dark:text-violet-300" },
-          { label: "Instructors", value: counts.instructor,  color: "bg-blue-50 dark:bg-blue-500/10",        text: "text-blue-700 dark:text-blue-300" },
-          { label: "Students",    value: counts.student,     color: "bg-emerald-50 dark:bg-emerald-500/10",  text: "text-emerald-700 dark:text-emerald-300" },
-          { label: "Parents",     value: counts.parent,      color: "bg-pink-50 dark:bg-pink-500/10",        text: "text-pink-700 dark:text-pink-300" },
+          { label: "Total",       value: counts.total },
+          { label: "Admins",      value: counts.admin },
+          { label: "Instructors", value: counts.instructor },
+          { label: "Students",    value: counts.student },
+          { label: "Parents",     value: counts.parent },
         ].map(s => (
-          <div key={s.label} className={`rounded-2xl p-4 ${s.color}`}>
-            <p className={`text-2xl font-extrabold ${s.text}`}>{s.value}</p>
-            <p className="text-xs text-muted-foreground font-medium mt-0.5">{s.label}</p>
+          <div key={s.label} className="rounded-lg border border-[#D7D2C8] bg-white p-4">
+            <p className="text-2xl font-semibold text-[#202724]">{s.value}</p>
+            <p className="text-xs text-[#68716C] font-medium mt-0.5">{s.label}</p>
           </div>
         ))}
       </div>
@@ -287,11 +287,11 @@ export default function SuperAdminUsers() {
             placeholder="Search by name, email or username..."
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="pl-9"
+            className="pl-9 border-[#D7D2C8] bg-white"
           />
         </div>
         <Select value={filterSchool} onValueChange={setFilterSchool}>
-          <SelectTrigger className="w-full sm:w-48">
+          <SelectTrigger className="w-full sm:w-48 border-[#D7D2C8] bg-white">
             <SelectValue placeholder="All Schools" />
           </SelectTrigger>
           <SelectContent>
@@ -302,7 +302,7 @@ export default function SuperAdminUsers() {
           </SelectContent>
         </Select>
         <Select value={filterRole} onValueChange={setFilterRole}>
-          <SelectTrigger className="w-full sm:w-40">
+          <SelectTrigger className="w-full sm:w-40 border-[#D7D2C8] bg-white">
             <SelectValue placeholder="All Roles" />
           </SelectTrigger>
           <SelectContent>
@@ -316,16 +316,17 @@ export default function SuperAdminUsers() {
       </div>
 
       {/* Table */}
-      <Card className="border-0 shadow-md">
+      <Card className="overflow-hidden border border-[#D7D2C8] bg-white shadow-none">
         <CardContent className="p-0">
           {loading ? (
             <div className="flex justify-center py-12">
               <Loader2 className="h-6 w-6 animate-spin text-primary" />
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
+            <div className="overflow-x-auto">
+            <Table className="min-w-[1120px]">
+              <TableHeader className="bg-[#F4F1E9]/70">
+                <TableRow className="border-[#D7D2C8] hover:bg-transparent">
                   <TableHead className="w-10">
                     <Checkbox
                       checked={allFilteredSelected}
@@ -354,7 +355,7 @@ export default function SuperAdminUsers() {
                     </TableCell>
                   </TableRow>
                 ) : filtered.map((u, i) => (
-                  <TableRow key={u.user_id} className={selectedIds.has(u.user_id) ? "bg-muted/40" : ""}>
+                  <TableRow key={u.user_id} className={`${selectedIds.has(u.user_id) ? "bg-[#F4F1E9]/70" : ""} border-[#D7D2C8]/70`}>
                     <TableCell>
                       <Checkbox
                         checked={selectedIds.has(u.user_id)}
@@ -390,6 +391,7 @@ export default function SuperAdminUsers() {
                 ))}
               </TableBody>
             </Table>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -452,10 +454,10 @@ export default function SuperAdminUsers() {
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-destructive">Permanently Delete User</DialogTitle>
+            <DialogTitle className="text-[#9F5038]">Permanently Delete User</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 pt-2">
-            <div className="rounded-xl bg-destructive/5 border border-destructive/20 p-4 space-y-1">
+            <div className="rounded-lg bg-[#F4F1E9] border border-[#D7D2C8] p-4 space-y-1">
               <p className="font-semibold text-sm">{deleting?.full_name}</p>
               <p className="text-xs text-muted-foreground">{deleting?.email}</p>
               <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium capitalize ${roleBadge[deleting?.role || ""] || ""}`}>

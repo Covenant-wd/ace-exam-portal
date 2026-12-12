@@ -18,6 +18,7 @@
 - [Getting Started](#getting-started)
 - [Environment Variables](#environment-variables)
 - [Supabase Setup](#supabase-setup)
+- [Authentication Security Status](#authentication-security-status)
 - [Edge Functions](#edge-functions)
 - [Email Notifications](#email-notifications)
 - [Deployment](#deployment)
@@ -305,6 +306,14 @@ supabase functions deploy manage-school-admin
 ### 4. Create storage bucket
 
 In Supabase Dashboard → **Storage**, create a public bucket named `school-assets`. This stores school logo uploads.
+
+---
+
+## Authentication Security Status
+
+Strict per-account login lockout is deferred while Academia HQ uses the Supabase Free plan. Supabase's Password Verification Attempt Auth Hook, which is required to enforce the policy server-side for the existing Auth flow, is available on Teams and Enterprise plans.
+
+No frontend login attempt counter or Edge Function-only login wrapper is used as a substitute. Supabase's standard Auth rate limits are IP-based and do not provide the requested per-account failed-attempt lockout. Revisit this feature if the project moves to a plan that supports the Auth Hook.
 
 ---
 

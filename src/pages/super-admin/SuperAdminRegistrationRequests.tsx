@@ -60,9 +60,9 @@ interface RegistrationRequest {
 }
 
 const STATUS_CONFIG = {
-  pending:  { label: "Pending",  variant: "secondary" as const, icon: Clock,         className: "bg-amber-100 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400 border-amber-200 dark:border-amber-900/40" },
-  approved: { label: "Approved", variant: "default"   as const, icon: CheckCircle2,  className: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/40" },
-  rejected: { label: "Rejected", variant: "destructive" as const, icon: XCircle,     className: "bg-red-100 text-red-700 dark:bg-red-900/20 dark:text-red-400 border-red-200 dark:border-red-900/40" },
+  pending:  { label: "Pending",  variant: "secondary" as const, icon: Clock,        className: "border-[#D7D2C8] bg-[#F4F1E9] text-[#68716C]" },
+  approved: { label: "Approved", variant: "default" as const, icon: CheckCircle2,   className: "border-[#D7D2C8] bg-[#F4F1E9] text-[#202724]" },
+  rejected: { label: "Rejected", variant: "destructive" as const, icon: XCircle,    className: "border-[#C16A4B]/30 bg-[#C16A4B]/10 text-[#9F5038]" },
 };
 
 function StatusBadge({ status }: { status: RegistrationRequest["status"] }) {
@@ -275,12 +275,12 @@ export default function SuperAdminRegistrationRequests() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-[#202724]">
       {/* ── Header ── */}
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Registration Requests</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#202724]">Registration Requests</h1>
+          <p className="text-sm text-[#68716C] mt-0.5">
             Review and approve school registration applications
           </p>
         </div>
@@ -292,43 +292,43 @@ export default function SuperAdminRegistrationRequests() {
 
       {/* ── Summary Cards ── */}
       <div className="grid grid-cols-3 gap-4">
-        <Card className="border-amber-200 dark:border-amber-900/40">
+        <Card className="border-[#D7D2C8] bg-white shadow-none">
           <CardContent className="pt-5 pb-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-900/20">
-                <Clock className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#F4F1E9]">
+                <Clock className="h-5 w-5 text-[#C16A4B]" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{counts.pending}</p>
-                <p className="text-xs text-muted-foreground">Pending Review</p>
+                <p className="text-2xl font-semibold text-[#202724]">{counts.pending}</p>
+                <p className="text-xs text-[#68716C]">Pending Review</p>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-emerald-200 dark:border-emerald-900/40">
+        <Card className="border-[#D7D2C8] bg-white shadow-none">
           <CardContent className="pt-5 pb-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 dark:bg-emerald-900/20">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#F4F1E9]">
+                <CheckCircle2 className="h-5 w-5 text-[#68716C]" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{counts.approved}</p>
-                <p className="text-xs text-muted-foreground">Approved</p>
+                <p className="text-2xl font-semibold text-[#202724]">{counts.approved}</p>
+                <p className="text-xs text-[#68716C]">Approved</p>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-red-200 dark:border-red-900/40">
+        <Card className="border-[#D7D2C8] bg-white shadow-none">
           <CardContent className="pt-5 pb-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-100 dark:bg-red-900/20">
-                <XCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#F4F1E9]">
+                <XCircle className="h-5 w-5 text-[#C16A4B]" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{counts.rejected}</p>
-                <p className="text-xs text-muted-foreground">Rejected</p>
+                <p className="text-2xl font-semibold text-[#202724]">{counts.rejected}</p>
+                <p className="text-xs text-[#68716C]">Rejected</p>
               </div>
             </div>
           </CardContent>
@@ -336,7 +336,7 @@ export default function SuperAdminRegistrationRequests() {
       </div>
 
       {/* ── Tabs + Search + Table ── */}
-      <Card>
+      <Card className="border-[#D7D2C8] bg-white shadow-none">
         <CardHeader className="pb-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <Tabs value={tab} onValueChange={setTab} className="w-full sm:w-auto">
@@ -344,7 +344,7 @@ export default function SuperAdminRegistrationRequests() {
                 <TabsTrigger value="pending">
                   Pending
                   {counts.pending > 0 && (
-                    <span className="ml-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">
+                    <span className="ml-1.5 flex h-4 min-w-4 items-center justify-center rounded-sm bg-[#C16A4B] px-1 text-[10px] font-semibold text-white">
                       {counts.pending}
                     </span>
                   )}
@@ -388,9 +388,9 @@ export default function SuperAdminRegistrationRequests() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
+              <Table className="min-w-[760px]">
+                <TableHeader className="bg-[#F4F1E9]/70">
+                  <TableRow className="border-[#D7D2C8] hover:bg-transparent">
                     <TableHead>School</TableHead>
                     <TableHead className="hidden md:table-cell">Contact</TableHead>
                     <TableHead className="hidden lg:table-cell">Email</TableHead>
@@ -401,11 +401,11 @@ export default function SuperAdminRegistrationRequests() {
                 </TableHeader>
                 <TableBody>
                   {filtered.map((req) => (
-                    <TableRow key={req.id}>
+                    <TableRow key={req.id} className="border-[#D7D2C8]/70">
                       <TableCell>
                         <div className="flex items-center gap-2.5">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                            <School className="h-4 w-4 text-primary" />
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#F4F1E9]">
+                            <School className="h-4 w-4 text-[#68716C]" />
                           </div>
                           <div>
                             <p className="font-medium text-sm leading-tight">{req.school_name}</p>
@@ -457,7 +457,7 @@ export default function SuperAdminRegistrationRequests() {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-8 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-400 dark:hover:bg-emerald-900/20"
+                                className="h-8 border-[#D7D2C8] text-[#202724] hover:bg-[#F4F1E9]"
                                 onClick={() => openApprove(req)}
                               >
                                 <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
@@ -466,7 +466,7 @@ export default function SuperAdminRegistrationRequests() {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-8 border-red-300 text-red-700 hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/20"
+                                className="h-8 border-[#C16A4B]/40 text-[#A65038] hover:bg-[#C16A4B]/10"
                                 onClick={() => openReject(req)}
                               >
                                 <XCircle className="mr-1 h-3.5 w-3.5" />
@@ -490,7 +490,7 @@ export default function SuperAdminRegistrationRequests() {
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <School className="h-5 w-5 text-primary" />
+              <School className="h-5 w-5 text-[#C16A4B]" />
               Registration Details
             </DialogTitle>
           </DialogHeader>
@@ -501,7 +501,7 @@ export default function SuperAdminRegistrationRequests() {
                 <StatusBadge status={selected.status} />
               </div>
 
-              <div className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/30 p-4">
+              <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#D7D2C8] bg-[#F4F1E9]/60 p-4">
                 <DetailRow icon={User}     label="Contact Person" value={selected.contact_person} />
                 <DetailRow icon={Mail}     label="Email"          value={selected.email} />
                 {selected.phone   && <DetailRow icon={Phone}   label="Phone"   value={selected.phone} />}
@@ -523,24 +523,24 @@ export default function SuperAdminRegistrationRequests() {
               </div>
 
               {selected.rejection_reason && (
-                <div className="rounded-lg border border-red-200 dark:border-red-900/40 bg-red-50 dark:bg-red-900/10 p-3">
-                  <p className="text-xs font-medium text-red-700 dark:text-red-400 mb-1">Rejection Reason</p>
-                  <p className="text-sm text-red-600 dark:text-red-300">{selected.rejection_reason}</p>
+                <div className="rounded-lg border border-[#C16A4B]/30 bg-[#C16A4B]/5 p-3">
+                  <p className="text-xs font-medium text-[#9F5038] mb-1">Rejection Reason</p>
+                  <p className="text-sm text-[#68716C]">{selected.rejection_reason}</p>
                 </div>
               )}
 
               {selected.status === "pending" && (
                 <div className="flex gap-2 pt-1">
                   <Button
-                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                    className="flex-1 bg-[#202724] hover:bg-[#171C20] text-white"
                     onClick={() => { setDetailOpen(false); openApprove(selected); }}
                   >
                     <CheckCircle2 className="mr-2 h-4 w-4" />
                     Approve
                   </Button>
                   <Button
-                    variant="destructive"
-                    className="flex-1"
+                    variant="outline"
+                    className="flex-1 border-[#C16A4B]/40 text-[#A65038] hover:bg-[#C16A4B]/10"
                     onClick={() => { setDetailOpen(false); openReject(selected); }}
                   >
                     <XCircle className="mr-2 h-4 w-4" />
@@ -558,7 +558,7 @@ export default function SuperAdminRegistrationRequests() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              <CheckCircle2 className="h-5 w-5 text-[#68716C]" />
               Approve Registration
             </DialogTitle>
             <DialogDescription>
@@ -567,7 +567,7 @@ export default function SuperAdminRegistrationRequests() {
           </DialogHeader>
 
           <div className="space-y-4 py-1">
-            <div className="rounded-lg bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-900/30 p-3 text-sm text-blue-700 dark:text-blue-400 flex gap-2">
+            <div className="rounded-lg bg-[#F4F1E9] border border-[#D7D2C8] p-3 text-sm text-[#68716C] flex gap-2">
               <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
               <p>Set the admin login credentials for this school. The admin will use these to sign in.</p>
             </div>
@@ -615,7 +615,7 @@ export default function SuperAdminRegistrationRequests() {
               Cancel
             </Button>
             <Button
-              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="bg-[#202724] hover:bg-[#171C20] text-white"
               onClick={handleApprove}
               disabled={approveSaving}
             >
@@ -634,7 +634,7 @@ export default function SuperAdminRegistrationRequests() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <XCircle className="h-5 w-5 text-destructive" />
+              <XCircle className="h-5 w-5 text-[#C16A4B]" />
               Reject Registration
             </DialogTitle>
             <DialogDescription>
@@ -703,7 +703,7 @@ function DetailRow({
             href={value.startsWith("http") ? value : `https://${value}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm text-primary hover:underline"
+            className="text-sm text-[#9F5038] hover:underline"
           >
             {value}
           </a>

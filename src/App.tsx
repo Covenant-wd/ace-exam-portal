@@ -28,6 +28,7 @@ const SuperAdminSubscriptions = lazy(() => import("./pages/super-admin/SuperAdmi
 const ImplementationRequests = lazy(() => import("./pages/super-admin/ImplementationRequests"));
 const SuperAdminRegistrationRequests = lazy(() => import("./pages/super-admin/SuperAdminRegistrationRequests"));
 const SchoolRegistration = lazy(() => import("./pages/SchoolRegistration"));
+const SchoolVisitation = lazy(() => import("./pages/SchoolVisitation"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const TermsAndConditions = lazy(() => import("./pages/TermsAndConditions"));
 const OutreachLogin = lazy(() => import("./pages/outreach/OutreachLogin"));
@@ -126,6 +127,7 @@ function AppRoutes() {
         <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
         <Route path="/privacy" element={<Navigate to="/privacy-policy" replace />} />
         <Route path="/terms" element={<Navigate to="/terms-and-conditions" replace />} />
+        <Route path="/school-visitation" element={<SchoolVisitation />} />
 
         {/* School-specific login */}
         <Route path="/school/:slug" element={<SchoolLogin />} />
