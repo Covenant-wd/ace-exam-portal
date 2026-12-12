@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { LEGAL_VERSION } from "@/lib/legalContent";
+import { sendRequestNotificationEmail } from "@/lib/email";
 
 // ── Status check helper ───────────────────────────────────────────────────────
 const STATUS_CONFIG = {
@@ -22,11 +23,11 @@ const STATUS_CONFIG = {
   approved: { label: "Approved",      icon: CheckCircle2, className: "border-[#D7D2C8] bg-[#F4F1E9] text-[#202724]" },
   rejected: { label: "Rejected",      icon: XCircle,      className: "border-[#D7D2C8] bg-white text-[#68716C]" },
 };
-
-type RequestStatus = "pending" | "approved" | "rejected";
+const UUID_REFERENCE_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 interface StatusResult {
-  status: RequestStatus;
+  id: string;
+  status: string;
   school_name: string;
   rejection_reason: string | null;
   requested_at: string;
@@ -54,6 +55,7 @@ export default function SchoolRegistration() {
 
   // Status check state
   const [statusEmail, setStatusEmail] = useState("");
+  const [statusReference, setStatusReference] = useState("");
   const [statusLoading, setStatusLoading] = useState(false);
   const [statusResult, setStatusResult] = useState<StatusResult | null>(null);
   const [statusChecked, setStatusChecked] = useState(false);
@@ -83,6 +85,7 @@ export default function SchoolRegistration() {
       const email    = formData.email.trim().toLowerCase();
       const schoolName     = formData.school_name.trim();
       const contactPerson  = formData.contact_person.trim();
+      const requestId = crypto.randomUUID();
 
       // ── Step 1: Check for duplicate email directly via the DB client.
       // The RLS policy allows unauthenticated SELECT only by matching email in
@@ -105,6 +108,7 @@ export default function SchoolRegistration() {
       const { error: insertError } = await (supabase as any)
         .from("school_registration_requests")
         .insert({
+          id: requestId,
           email,
           school_name:    schoolName,
           contact_person: contactPerson,
@@ -135,12 +139,30 @@ export default function SchoolRegistration() {
         return;
       }
 
-      // ── Step 3: Fire-and-forget — trigger the edge function for email notifications.
-      // We do NOT await this or block the success flow on it. If the function is
-      // unreachable (not yet deployed, cold-start timeout), the school is already
-      // registered and the user sees the success screen.
+      try {
+        const sent = await sendRequestNotificationEmail({
+          requestType: "school_registration",
+          requestId,
+          schoolName,
+          contactName: contactPerson,
+          email,
+          phone: formData.phone?.trim() || undefined,
+          address: formData.address?.trim() || undefined,
+          website: formData.website?.trim() || undefined,
+          submittedAt: new Date().toISOString(),
+        });
+        if (!sent) {
+          console.error("[SchoolRegistration] Admin request notification failed for:", requestId);
+        }
+      } catch (emailError) {
+        console.error("[SchoolRegistration] Admin request notification threw:", emailError);
+      }
+
+      // This call remains dedicated to the registrant confirmation email.
       supabase.functions
-        .invoke("handle-school-registration", { body: { ...formData, _notify_only: true } })
+        .invoke("handle-school-registration", {
+          body: { ...formData, request_id: requestId, _notify_only: true },
+        })
         .catch((err) => {
           // Silently swallow — registration already succeeded above.
           console.warn("[SchoolRegistration] Email notification invoke failed (non-critical):", err?.message);
@@ -161,24 +183,35 @@ export default function SchoolRegistration() {
   const handleStatusCheck = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!statusEmail.trim()) return;
+    const reference = statusReference.trim();
+    if (!UUID_REFERENCE_PATTERN.test(reference)) {
+      toast.error("Enter the full registration reference from your confirmation email.");
+      return;
+    }
+
     setStatusLoading(true);
     setStatusChecked(false);
     setStatusResult(null);
 
     try {
-      const { data, error } = await (supabase as any)
-        .from("school_registration_requests")
-        .select("status, school_name, rejection_reason, requested_at, reviewed_at")
-        .eq("email", statusEmail.trim().toLowerCase())
-        .order("requested_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      const { data, error } = await (supabase as any).rpc(
+        "lookup_school_registration_status",
+        {
+          p_email: statusEmail.trim(),
+          p_reference: reference.toLowerCase(),
+        },
+      );
 
       if (error) throw error;
-      setStatusResult(data || null);
+      setStatusResult(Array.isArray(data) ? data[0] ?? null : null);
       setStatusChecked(true);
     } catch (err: any) {
-      toast.error("Failed to check status. Please try again.");
+      console.error("[SchoolRegistration] Status lookup failed:", err);
+      if (err?.code === "PGRST202") {
+        toast.error("Status checking is not available yet. Please contact support.");
+      } else {
+        toast.error("Failed to check status. Please try again.");
+      }
     } finally {
       setStatusLoading(false);
     }
@@ -380,6 +413,26 @@ export default function SchoolRegistration() {
                         />
                       </div>
 
+                      <div className="space-y-2">
+                        <Label htmlFor="status-reference">Registration Reference</Label>
+                        <Input
+                          id="status-reference"
+                          type="text"
+                          value={statusReference}
+                          onChange={e => setStatusReference(e.target.value)}
+                          placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                          autoComplete="off"
+                          required
+                          className="min-h-11 rounded-sm border-[#D7D2C8] bg-white text-base focus-visible:ring-[#C16A4B] sm:text-sm"
+                        />
+                      </div>
+
+                      <p className="text-sm leading-5 text-[#68716C]">
+                        If your earlier confirmation did not include a reference, email{" "}
+                        <a className="underline" href="mailto:support@academiahq.pro">support@academiahq.pro</a>{" "}
+                        from your registered address and include your school name to request it.
+                      </p>
+
                       <Button type="submit" disabled={statusLoading} className="min-h-12 w-full rounded-sm bg-[#202724] text-white hover:bg-[#171C20]">
                         {statusLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Checking…</> : <><Search className="mr-2 h-4 w-4" />Check Status</>}
                       </Button>
@@ -412,7 +465,11 @@ export default function SchoolRegistration() {
 
 // ── Status result card ────────────────────────────────────────────────────────
 function StatusCard({ result }: { result: StatusResult }) {
-  const cfg = STATUS_CONFIG[result.status];
+  const cfg = STATUS_CONFIG[result.status as keyof typeof STATUS_CONFIG] ?? {
+    label: result.status,
+    icon: AlertCircle,
+    className: "border-[#D7D2C8] bg-white text-[#68716C]",
+  };
   const Icon = cfg.icon;
 
   return (
@@ -426,6 +483,7 @@ function StatusCard({ result }: { result: StatusResult }) {
       </div>
 
       <div className="text-xs text-muted-foreground space-y-1">
+        <p>Reference: {result.id.slice(0, 8).toUpperCase()}</p>
         <p>Submitted: {new Date(result.requested_at).toLocaleDateString("en-NG", { day: "2-digit", month: "short", year: "numeric" })}</p>
         {result.reviewed_at && (
           <p>Reviewed: {new Date(result.reviewed_at).toLocaleDateString("en-NG", { day: "2-digit", month: "short", year: "numeric" })}</p>
@@ -455,6 +513,12 @@ function StatusCard({ result }: { result: StatusResult }) {
             <p className="mt-1 text-xs opacity-80">Contact support if you believe this is an error.</p>
           </div>
         </div>
+      )}
+
+      {!Object.prototype.hasOwnProperty.call(STATUS_CONFIG, result.status) && (
+        <p className="text-sm text-[#68716C]">
+          Current status: {result.status}. Contact support if you need more information.
+        </p>
       )}
     </div>
   );

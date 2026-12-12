@@ -5,9 +5,10 @@ interface SendEmailParams {
   to: string | string[];
   subject: string;
   html: string;
+  idempotencyKey?: string;
 }
 
-export async function sendEmail({ to, subject, html }: SendEmailParams): Promise<boolean> {
+export async function sendEmail({ to, subject, html, idempotencyKey }: SendEmailParams): Promise<boolean> {
   const recipients = Array.from(new Set((Array.isArray(to) ? to : [to]).map((email) => email.trim().toLowerCase()).filter(Boolean)));
   if (recipients.length === 0) return true;
 
@@ -16,7 +17,7 @@ export async function sendEmail({ to, subject, html }: SendEmailParams): Promise
     for (let i = 0; i < recipients.length; i += batchSize) {
       const batch = recipients.slice(i, i + batchSize);
       const { data, error } = await supabase.functions.invoke("send-email", {
-        body: { to: batch, subject, html },
+        body: { to: batch, subject, html, ...(idempotencyKey ? { idempotencyKey } : {}) },
       });
       if (error) {
         // FIX: Log the full Supabase FunctionsHttpError detail so it's visible
@@ -403,29 +404,111 @@ export async function sendImplementationRequestEmail({
   message?: string;
   bookVisit?: boolean;
 }) {
+  return sendRequestNotificationEmail({
+    requestType: "implementation",
+    to,
+    schoolName,
+    contactName,
+    email,
+    phone,
+    schoolType,
+    studentCount,
+    location,
+    servicesNeeded,
+    message,
+    bookVisit,
+    submittedAt: new Date().toISOString(),
+  });
+}
+
+type RequestNotificationType = "product_demo" | "implementation" | "school_registration";
+
+interface RequestNotificationParams {
+  requestType: RequestNotificationType;
+  requestId?: string;
+  schoolName: string;
+  contactName: string;
+  email: string;
+  submittedAt: string;
+  phone?: string;
+  schoolType?: string;
+  studentCount?: string;
+  location?: string;
+  servicesNeeded?: string[];
+  message?: string;
+  bookVisit?: boolean;
+  address?: string;
+  website?: string;
+  to?: string | string[];
+}
+
+function escapeEmailHtml(value: string) {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character] ?? character);
+}
+
+export async function sendRequestNotificationEmail({
+  requestType,
+  requestId,
+  schoolName,
+  contactName,
+  email,
+  submittedAt,
+  phone,
+  schoolType,
+  studentCount,
+  location,
+  servicesNeeded,
+  message,
+  bookVisit,
+  address,
+  website,
+  to = "adebayocovenant2018@gmail.com",
+}: RequestNotificationParams) {
+  const requestLabels: Record<RequestNotificationType, string> = {
+    product_demo: "Product Demo Request",
+    implementation: "Implementation Request",
+    school_registration: "School Registration Request",
+  };
+  const details = [
+    { label: "Request Type", value: requestLabels[requestType] },
+    { label: "School Name", value: schoolName },
+    { label: "Contact Person", value: contactName },
+    { label: "Email", value: email },
+    { label: "Phone", value: phone },
+    { label: "School Type", value: schoolType },
+    { label: "Number of Students", value: studentCount },
+    { label: "Location", value: location },
+    { label: "Services Needed", value: servicesNeeded?.join(", ") },
+    { label: "School Visit", value: bookVisit === undefined ? undefined : bookVisit ? "Yes" : "No" },
+    { label: "Address", value: address },
+    { label: "Website", value: website },
+    { label: "Submitted At", value: submittedAt },
+  ]
+    .filter((row): row is { label: string; value: string } => Boolean(row.value))
+    .map((row) => ({ ...row, value: escapeEmailHtml(row.value) }));
+  const safeMessage = message?.trim() ? escapeEmailHtml(message.trim()).replace(/\n/g, "<br>") : "";
   const html = baseTemplate(`
-    ${heading("📋 New Implementation Request")}
-    ${para(`A school has submitted an implementation / demo request on <strong>Academia HQ</strong>.`)}
-    ${infoBox([
-      { label: "School Name",    value: schoolName    },
-      { label: "Contact Person", value: contactName   },
-      { label: "Phone",          value: phone         },
-      { label: "Email",          value: email         },
-      { label: "School Type",    value: schoolType    },
-      { label: "No. of Students",value: studentCount  },
-      { label: "Location",       value: location      },
-      { label: "Services Needed",value: servicesNeeded.join(", ") || "Not specified" },
-      { label: "Book Visit",     value: bookVisit ? "Yes" : "No" },
-    ])}
-    ${message ? `<div style="background:#f8f8fc;border-radius:10px;padding:16px 20px;margin:12px 0;"><p style="margin:0 0 6px;font-size:12px;font-weight:600;color:#666;text-transform:uppercase;letter-spacing:0.5px;">Message</p><p style="margin:0;font-size:14px;color:#333;line-height:1.6;">${message}</p></div>` : ""}
-    ${btn("View All Requests", `${typeof window !== "undefined" ? window.location.origin : ""}/super-admin/implementation-requests`)}
-    ${para(`<span style="color:#999;font-size:13px;">Log in to the Super Admin panel to manage this request.</span>`)}
+    ${heading(`New ${requestLabels[requestType]}`)}
+    ${infoBox(details)}
+    ${safeMessage ? `<p style="font-size:14px;line-height:1.6;color:#333;"><strong>Additional information:</strong><br>${safeMessage}</p>` : ""}
   `, "Academia HQ");
+  const subjects: Record<RequestNotificationType, string> = {
+    product_demo: "New Product Demo Request | Academia HQ",
+    implementation: "New Implementation Request | Academia HQ",
+    school_registration: "New School Registration Request | Academia HQ",
+  };
 
   return sendEmail({
     to,
-    subject: `New Implementation Request — ${schoolName}`,
+    subject: subjects[requestType],
     html,
+    ...(requestId ? { idempotencyKey: `academiahq-request-notification/${requestType}/${requestId}` } : {}),
   });
 }
 

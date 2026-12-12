@@ -12,6 +12,7 @@ interface RegistrationInfo {
   phone?: string | null;
   address?: string | null;
   website?: string | null;
+  request_id?: string;
 }
 
 // ────────────────────────────────────────────────────────────────────────
@@ -19,7 +20,7 @@ interface RegistrationInfo {
 // ────────────────────────────────────────────────────────────────────────
 async function sendRegistrationConfirmationEmail(
   supabaseAdmin: ReturnType<typeof createClient>,
-  { email, school_name, contact_person, phone }: RegistrationInfo
+  { email, school_name, contact_person, phone, request_id }: RegistrationInfo
 ) {
   const confirmationEmailHtml = `
     <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
@@ -34,6 +35,7 @@ async function sendRegistrationConfirmationEmail(
           <li>School Name: ${school_name.trim()}</li>
           <li>Email: ${email.trim()}</li>
           <li>Contact Person: ${contact_person.trim()}</li>
+          ${request_id ? `<li>Registration Reference: ${request_id}</li>` : ""}
           ${phone ? `<li>Phone: ${phone.trim()}</li>` : ""}
         </ul>
       </div>
@@ -70,6 +72,7 @@ async function sendRegistrationConfirmationEmail(
         to: email.trim().toLowerCase(),
         subject: "Academia HQ: School Registration Submitted",
         html: confirmationEmailHtml,
+        ...(request_id ? { idempotencyKey: `academiahq-registration-confirmation/${request_id}` } : {}),
       }),
     });
     const resBody = await res.text();
@@ -87,97 +90,6 @@ async function sendRegistrationConfirmationEmail(
       emailError
     );
     // Don't fail the registration just because email failed
-  }
-}
-
-// ────────────────────────────────────────────────────────────────────────
-// Instant notification email — sent to every Super Admin
-// Uses the service-role client + the get_user_emails_by_role() DB function,
-// so it works regardless of who (or whether anyone) is logged in on the
-// browser that submitted the form.
-// ────────────────────────────────────────────────────────────────────────
-async function notifySuperAdminsOfRegistration(
-  supabaseAdmin: ReturnType<typeof createClient>,
-  { email, school_name, contact_person, phone, address, website }: RegistrationInfo
-) {
-  try {
-    const { data: superAdminUsers, error: rpcError } = await supabaseAdmin
-      .rpc("get_user_emails_by_role", { _role: "super_admin" })
-      .limit(10); // Get up to 10 super admins
-
-    if (rpcError) {
-      console.error(
-        "[handle-school-registration] get_user_emails_by_role error:",
-        rpcError
-      );
-      return;
-    }
-
-    if (superAdminUsers && Array.isArray(superAdminUsers) && superAdminUsers.length > 0) {
-      const superAdminEmails = superAdminUsers.map((u: any) => u.email);
-
-      const notificationHtml = `
-        <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-          <h2>New School Registration Request</h2>
-          <p>A new school has registered and is awaiting approval.</p>
-
-          <div style="margin: 20px 0; padding: 15px; background-color: #f5f5f5; border-left: 4px solid #007bff;">
-            <p><strong>Registration Details:</strong></p>
-            <ul style="margin: 10px 0; padding-left: 20px;">
-              <li>School Name: <strong>${school_name.trim()}</strong></li>
-              <li>Email: <strong>${email.trim()}</strong></li>
-              <li>Contact Person: <strong>${contact_person.trim()}</strong></li>
-              ${phone ? `<li>Phone: ${phone.trim()}</li>` : ""}
-              ${address ? `<li>Address: ${address.trim()}</li>` : ""}
-              ${website ? `<li>Website: ${website.trim()}</li>` : ""}
-            </ul>
-          </div>
-
-          <p><strong>Next Step:</strong> Log in to your super admin dashboard to review and approve or reject this request.</p>
-
-          <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #ddd; font-size: 12px; color: #666;">
-            <p>© 2026 Academia HQ. All rights reserved.</p>
-          </div>
-        </div>
-      `;
-
-      const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-email`, {
-        method: "POST",
-        headers: {
-          "x-email-invoke-secret": Deno.env.get("EMAIL_INVOKE_SECRET") ?? "",
-          "Authorization": `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          to: superAdminEmails,
-          subject: `New School Registration: ${school_name.trim()}`,
-          html: notificationHtml,
-        }),
-      });
-      const resBody = await res.text();
-      if (!res.ok) {
-        console.error(
-          `[handle-school-registration] Super admin notification send-email call failed (${res.status}):`,
-          resBody
-        );
-      } else {
-        console.log(
-          "[handle-school-registration] Notification sent to super admins:",
-          superAdminEmails,
-          resBody
-        );
-      }
-    } else {
-      console.warn(
-        "[handle-school-registration] No super admin emails found to notify"
-      );
-    }
-  } catch (notifyError) {
-    console.error(
-      "[handle-school-registration] Failed to notify super admins:",
-      notifyError
-    );
-    // Don't fail the registration if notification fails
   }
 }
 
@@ -203,6 +115,7 @@ Deno.serve(async (req) => {
       address,
       website,
       _notify_only,
+      request_id,
     } = body;
 
     // ──────────────────────────────────────────────────────────────────────
@@ -234,37 +147,44 @@ Deno.serve(async (req) => {
     }
 
     // ──────────────────────────────────────────────────────────────────────
-    // FIX: _notify_only mode.
-    // The frontend (SchoolRegistration.tsx) inserts the registration row
-    // itself directly via the anon key (RLS allows anon INSERT), then calls
-    // this function only to fire off the confirmation + super-admin emails.
-    // Previously this flag was ignored, so this function re-ran the full
-    // duplicate-check below, found the row it just inserted already sitting
-    // at status "pending", and returned an early 409 — before ever reaching
-    // the email-sending code further down. Net effect: NO emails were ever
-    // sent for a new registration request. We now short-circuit straight to
-    // sending both emails whenever _notify_only is set, skipping the
-    // duplicate-check/insert logic entirely (the row already exists).
+    // The public form inserts the row directly, then uses this mode for the
+    // registrant confirmation email.
     // ──────────────────────────────────────────────────────────────────────
 
     if (_notify_only) {
+      if (typeof request_id !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(request_id)) {
+        return new Response(JSON.stringify({ error: "A valid registration request ID is required." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: registration, error: registrationError } = await supabaseAdmin
+        .from("school_registration_requests")
+        .select("id, email, school_name, contact_person, phone")
+        .eq("id", request_id)
+        .maybeSingle();
+
+      if (registrationError || !registration ||
+          registration.email.toLowerCase() !== email.trim().toLowerCase()) {
+        console.error("[handle-school-registration] Registration lookup failed:", registrationError);
+        return new Response(JSON.stringify({ error: "Registration request could not be verified." }), {
+          status: registrationError ? 500 : 404,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       await sendRegistrationConfirmationEmail(supabaseAdmin, {
-        email,
-        school_name,
-        contact_person,
-        phone,
-      });
-      await notifySuperAdminsOfRegistration(supabaseAdmin, {
-        email,
-        school_name,
-        contact_person,
-        phone,
-        address,
-        website,
+        email: registration.email,
+        school_name: registration.school_name,
+        contact_person: registration.contact_person,
+        phone: registration.phone,
+        request_id: registration.id,
       });
 
       return new Response(
-        JSON.stringify({ success: true, message: "Notifications sent." }),
+        JSON.stringify({ success: true, message: "Registration confirmation processed." }),
         {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -391,7 +311,7 @@ Deno.serve(async (req) => {
     }
 
     // ──────────────────────────────────────────────────────────────────────
-    // Send confirmation email to school + notify super admins
+    // Send confirmation email to the school
     // ──────────────────────────────────────────────────────────────────────
 
     await sendRegistrationConfirmationEmail(supabaseAdmin, {
@@ -399,16 +319,8 @@ Deno.serve(async (req) => {
       school_name,
       contact_person,
       phone,
+      request_id: newRequest?.id,
     });
-    await notifySuperAdminsOfRegistration(supabaseAdmin, {
-      email,
-      school_name,
-      contact_person,
-      phone,
-      address,
-      website,
-    });
-
     return new Response(
       JSON.stringify({
         success: true,

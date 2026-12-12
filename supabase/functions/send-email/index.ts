@@ -42,11 +42,21 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json();
-    const { to, subject, html } = body;
+    const { to, subject, html, idempotencyKey } = body;
 
     if (!to || !subject || !html) {
       return new Response(
         JSON.stringify({ error: "Missing required fields: to, subject, html" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    if (idempotencyKey !== undefined && (
+      typeof idempotencyKey !== "string" ||
+      idempotencyKey.length === 0 ||
+      idempotencyKey.length > 256
+    )) {
+      return new Response(
+        JSON.stringify({ error: "idempotencyKey must be a non-empty string of at most 256 characters" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -81,6 +91,7 @@ Deno.serve(async (req) => {
       headers: {
         Authorization: `Bearer ${RESEND_API_KEY}`,
         "Content-Type": "application/json",
+        ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
       },
       body: JSON.stringify({
         from: "Academia HQ <support@academiahq.pro>",

@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
-import { sendImplementationConfirmationEmail } from "@/lib/email";
+import { sendImplementationConfirmationEmail, sendRequestNotificationEmail } from "@/lib/email";
 import {
   Building2, User, Phone, Mail, GraduationCap, Users, MapPin,
   MessageSquare, CheckCircle2, Loader2, ChevronDown, CalendarCheck,
@@ -152,9 +152,11 @@ export default function RequestDemoSection({
       }
 
       // 2. Save to database
+      const requestId = crypto.randomUUID();
       const { error: insertErr } = await supabase
         .from("implementation_requests")
         .insert({
+          id:             requestId,
           school_name:    schoolName.trim(),
           contact_name:   contactName.trim(),
           phone:          phone.trim(),
@@ -170,41 +172,30 @@ export default function RequestDemoSection({
 
       if (insertErr) throw insertErr;
 
-      // 3. Send emails (fire and forget — don't block UX on email delivery)
-      const payload = {
-        schoolName:    schoolName.trim(),
-        contactName:   contactName.trim(),
-        phone:         phone.trim(),
-        email:         normalizedEmail,
-        schoolType,
-        studentCount,
-        location:      location.trim(),
-        servicesNeeded: requestServices,
-        message:       message.trim() || undefined,
-        bookVisit: requestBookVisit,
-      };
-
-      // FIX: Notify super admins via a service-role edge function instead of
-      // querying user_roles / get_user_emails_by_ids directly from the
-      // browser. This form is filled out by anonymous site visitors (school
-      // owners who aren't logged in), and both of those calls require the
-      // caller to already be an authenticated admin — so they always
-      // silently resolved to zero recipients and no notification was ever
-      // sent. The edge function uses the service-role key, so it works
-      // regardless of who (if anyone) is logged in.
-      (async () => {
-        try {
-          const { error: notifyErr } = await supabase.functions.invoke(
-            "notify-implementation-request",
-            { body: payload },
-          );
-          if (notifyErr) {
-            console.error("Implementation request notification failed:", notifyErr);
-          }
-        } catch (e) {
-          console.error("Implementation request notification failed:", e);
+      try {
+        const sent = await sendRequestNotificationEmail({
+          requestType: mode === "demo" ? "product_demo" : "implementation",
+          requestId,
+          schoolName: schoolName.trim(),
+          contactName: contactName.trim(),
+          email: normalizedEmail,
+          phone: phone.trim(),
+          schoolType,
+          studentCount,
+          location: location.trim(),
+          servicesNeeded: requestServices,
+          message: message.trim() || undefined,
+          bookVisit: requestBookVisit,
+          submittedAt: new Date().toISOString(),
+        });
+        if (!sent) {
+          console.error("[RequestDemo] Admin request notification failed for:", requestId);
         }
-      })();
+      } catch (emailErr) {
+        console.error("[RequestDemo] Admin request notification threw:", emailErr);
+      }
+
+      // 3. Send the confirmation to the requester without making submission depend on email delivery.
       // Confirmation to requester — await so errors surface in logs
       try {
         const sent = await sendImplementationConfirmationEmail({
