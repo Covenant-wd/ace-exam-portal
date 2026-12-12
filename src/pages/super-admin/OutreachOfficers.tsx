@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Loader2, Plus, Briefcase, Trash2, Link2 } from "lucide-react";
+import { sendOutreachOfficerWelcomeEmail } from "@/lib/email";
 
 interface Officer {
   user_id: string;
@@ -58,21 +59,24 @@ export default function OutreachOfficers() {
   }, []);
 
   const loadData = async () => {
-    // Load officers (users with outreach_officer role)
-    const { data: usersData } = await supabase.rpc("get_all_school_users");
-    const allUsers = (usersData as any[]) || [];
-    const officerList = allUsers.filter((u: any) => u.role === "outreach_officer");
-    setOfficers(officerList);
+    try {
+      // Load officers using dedicated function (they have NULL school_id so get_all_school_users misses them)
+      const { data: officersData, error: officersError } = await supabase.rpc("get_outreach_officers");
+      if (officersError) console.error("Officers error:", officersError);
+      setOfficers((officersData as any[]) || []);
 
-    // Load schools
-    const { data: schoolData } = await supabase.from("schools").select("id, name").order("name");
-    setSchools((schoolData as SchoolItem[]) || []);
+      // Load schools
+      const { data: schoolData } = await supabase.from("schools").select("id, name").order("name");
+      setSchools((schoolData as SchoolItem[]) || []);
 
-    // Load all referrals
-    const { data: refData } = await supabase.from("school_referrals").select("*, schools(name)").order("created_at", { ascending: false });
-    setReferrals((refData as any[]) || []);
-
-    setLoading(false);
+      // Load all referrals
+      const { data: refData } = await supabase.from("school_referrals").select("*, schools(name)").order("created_at", { ascending: false });
+      setReferrals((refData as any[]) || []);
+    } catch (err: any) {
+      console.error("loadData error:", err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleCreateOfficer = async () => {
@@ -85,9 +89,17 @@ export default function OutreachOfficers() {
         _password: password,
         _full_name: fullName,
         _role: "outreach_officer",
-        _school_id: "00000000-0000-0000-0000-000000000000",
-      });
+        _school_id: null,
+      } as any);
       if (error) throw error;
+      // Send welcome email
+      try {
+        await sendOutreachOfficerWelcomeEmail({
+          to: email, officerName: fullName,
+          loginUrl: `${window.location.origin}/outreach/login`,
+          password,
+        });
+      } catch (e) { console.error("Welcome email failed:", e); }
       toast.success("Outreach officer created");
       setCreateDialog(false);
       setFullName(""); setEmail(""); setPassword("");
@@ -141,14 +153,14 @@ export default function OutreachOfficers() {
   if (loading) return <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 text-[#202724]">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Outreach Officers</h1>
-          <p className="text-muted-foreground">Manage school outreach officers and referrals</p>
+          <h1 className="text-3xl font-semibold tracking-tight text-[#202724]">Outreach Officers</h1>
+          <p className="text-[#68716C]">Manage school outreach officers and referrals</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setAssignDialog(true)}>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" className="border-[#D7D2C8] text-[#202724]" onClick={() => setAssignDialog(true)}>
             <Link2 className="mr-2 h-4 w-4" /> Assign Referral
           </Button>
           <Button onClick={() => setCreateDialog(true)}>
@@ -158,18 +170,19 @@ export default function OutreachOfficers() {
       </div>
 
       {/* Officers List */}
-      <Card>
-        <CardHeader><CardTitle>Officers</CardTitle></CardHeader>
+      <Card className="border-[#D7D2C8] bg-white shadow-none">
+        <CardHeader className="border-b border-[#D7D2C8]/70 pb-4"><CardTitle className="text-lg font-semibold">Officers</CardTitle></CardHeader>
         <CardContent className="p-0">
           {officers.length === 0 ? (
             <div className="py-12 text-center text-muted-foreground">
-              <Briefcase className="mx-auto mb-3 h-10 w-10 opacity-50" />
+              <Briefcase className="mx-auto mb-3 h-10 w-10 text-[#68716C] opacity-50" />
               <p>No outreach officers yet</p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
+            <div className="overflow-x-auto">
+            <Table className="min-w-[760px]">
+              <TableHeader className="bg-[#F4F1E9]/70">
+                <TableRow className="border-[#D7D2C8] hover:bg-transparent">
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Referrals</TableHead>
@@ -182,7 +195,7 @@ export default function OutreachOfficers() {
                 {officers.map((o) => {
                   const stats = getOfficerStats(o.user_id);
                   return (
-                    <TableRow key={o.user_id}>
+                    <TableRow key={o.user_id} className="border-[#D7D2C8]/70">
                       <TableCell className="font-medium">{o.full_name}</TableCell>
                       <TableCell>{o.email}</TableCell>
                       <TableCell>{stats.count}</TableCell>
@@ -198,20 +211,22 @@ export default function OutreachOfficers() {
                 })}
               </TableBody>
             </Table>
+            </div>
           )}
         </CardContent>
       </Card>
 
       {/* Referrals List */}
-      <Card>
-        <CardHeader><CardTitle>All Referrals</CardTitle></CardHeader>
+      <Card className="border-[#D7D2C8] bg-white shadow-none">
+        <CardHeader className="border-b border-[#D7D2C8]/70 pb-4"><CardTitle className="text-lg font-semibold">All Referrals</CardTitle></CardHeader>
         <CardContent className="p-0">
           {referrals.length === 0 ? (
             <p className="py-8 text-center text-muted-foreground">No referrals yet</p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
+            <div className="overflow-x-auto">
+            <Table className="min-w-[720px]">
+              <TableHeader className="bg-[#F4F1E9]/70">
+                <TableRow className="border-[#D7D2C8] hover:bg-transparent">
                   <TableHead>Officer</TableHead>
                   <TableHead>School</TableHead>
                   <TableHead>Commission</TableHead>
@@ -224,12 +239,12 @@ export default function OutreachOfficers() {
                 {referrals.map((r) => {
                   const officer = officers.find(o => o.user_id === r.officer_id);
                   return (
-                    <TableRow key={r.id}>
+                    <TableRow key={r.id} className="border-[#D7D2C8]/70">
                       <TableCell>{officer?.full_name || r.officer_id.slice(0, 8)}</TableCell>
                       <TableCell className="font-medium">{r.schools?.name || "Unknown"}</TableCell>
                       <TableCell>₦{Number(r.commission_amount).toLocaleString()}</TableCell>
                       <TableCell>
-                        <Badge variant={r.commission_paid ? "default" : "secondary"}>
+                        <Badge variant="outline" className={r.commission_paid ? "border-[#D7D2C8] bg-[#F4F1E9] text-[#202724]" : "border-[#D7D2C8] bg-white text-[#68716C]"}>
                           {r.commission_paid ? "Paid" : "Pending"}
                         </Badge>
                       </TableCell>
@@ -244,6 +259,7 @@ export default function OutreachOfficers() {
                 })}
               </TableBody>
             </Table>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -251,7 +267,7 @@ export default function OutreachOfficers() {
       {/* Create Officer Dialog */}
       <Dialog open={createDialog} onOpenChange={setCreateDialog}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Create Outreach Officer</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="text-[#202724]">Create Outreach Officer</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2"><Label>Full Name</Label><Input value={fullName} onChange={(e) => setFullName(e.target.value)} /></div>
             <div className="space-y-2"><Label>Email</Label><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
@@ -266,7 +282,7 @@ export default function OutreachOfficers() {
       {/* Assign Referral Dialog */}
       <Dialog open={assignDialog} onOpenChange={setAssignDialog}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Assign School Referral</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="text-[#202724]">Assign School Referral</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Officer</Label>
