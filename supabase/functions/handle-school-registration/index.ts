@@ -1,205 +1,295 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { sendRequestEmailOnce } from "../_shared/requestEmailDelivery.ts";
+import {
+  renderRegistrationConfirmation,
+  renderRequestNotification,
+} from "../_shared/publicRequestEmails.ts";
+import {
+  consumePublicNotificationRetryLimit,
+  consumePublicRequestLimit,
+  getTrustedClientIp,
+} from "../_shared/publicRequestRateLimit.ts";
+import { readJsonObject, RequestBodyError } from "../_shared/requestJson.ts";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": "https://academiahq.pro",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-interface RegistrationInfo {
+interface RegistrationEmailRecord extends Record<string, unknown> {
+  id: string;
   email: string;
   school_name: string;
   contact_person: string;
   phone?: string | null;
   address?: string | null;
   website?: string | null;
-  request_id?: string;
+  requested_at?: string;
+  submission_version: number;
 }
 
-// ────────────────────────────────────────────────────────────────────────
-// Confirmation email — sent to the school that just registered
-// ────────────────────────────────────────────────────────────────────────
-async function sendRegistrationConfirmationEmail(
+const RESEND_IDEMPOTENCY_WINDOW_MS = 23 * 60 * 60 * 1000;
+
+async function sendRegistrationEmails(
   supabaseAdmin: ReturnType<typeof createClient>,
-  { email, school_name, contact_person, phone, request_id }: RegistrationInfo
-) {
-  const confirmationEmailHtml = `
-    <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-      <h2>Registration Submitted Successfully</h2>
-      <p>Dear <strong>${contact_person.trim()}</strong>,</p>
-      <p>Thank you for registering <strong>${school_name.trim()}</strong> with Academia HQ.</p>
-      <p>Your registration request has been submitted and is now pending review. Our team will verify your details and get back to you within 24-48 hours.</p>
+  registration: RegistrationEmailRecord,
+): Promise<string[]> {
+  const notification = renderRequestNotification("school_registration", registration);
+  const deliveries = [
+    {
+      kind: "admin notification",
+      deliveryType: "admin_notification" as const,
+      to: "adebayocovenant2018@gmail.com",
+      subject: notification.subject,
+      html: notification.html,
+    },
+    {
+      kind: "registration confirmation",
+      deliveryType: "requester_confirmation" as const,
+      to: registration.email.trim().toLowerCase(),
+      subject: "Academia HQ: School Registration Submitted",
+      html: renderRegistrationConfirmation(registration),
+    },
+  ];
+  const failures: string[] = [];
 
-      <div style="margin: 20px 0; padding: 15px; background-color: #f5f5f5; border-left: 4px solid #007bff;">
-        <p><strong>Registration Details:</strong></p>
-        <ul style="margin: 10px 0; padding-left: 20px;">
-          <li>School Name: ${school_name.trim()}</li>
-          <li>Email: ${email.trim()}</li>
-          <li>Contact Person: ${contact_person.trim()}</li>
-          ${request_id ? `<li>Registration Reference: ${request_id}</li>` : ""}
-          ${phone ? `<li>Phone: ${phone.trim()}</li>` : ""}
-        </ul>
-      </div>
-
-      <p>Once approved, you will receive credentials to set up your admin account and access your school's dashboard.</p>
-
-      <p style="margin-top: 30px;">
-        <strong>Questions?</strong> Contact us at <a href="mailto:support@academiahq.pro">support@academiahq.pro</a>
-      </p>
-
-      <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #ddd; font-size: 12px; color: #666;">
-        <p>© 2026 Academia HQ. All rights reserved.</p>
-      </div>
-    </div>
-  `;
-
-  try {
-    // FIX: Don't rely solely on EMAIL_INVOKE_SECRET matching between this
-    // function and send-email — that secret is set independently per
-    // function via `supabase secrets set` and is an easy silent
-    // misconfiguration. send-email also accepts a Bearer token as an
-    // alternative auth path, so we send the service-role key (a legitimate
-    // JWT this function already holds) as a fallback. We also now log the
-    // response status/body instead of swallowing it, so a failure here is
-    // visible in the function logs.
-    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-email`, {
-      method: "POST",
-      headers: {
-        "x-email-invoke-secret": Deno.env.get("EMAIL_INVOKE_SECRET") ?? "",
-        "Authorization": `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        to: email.trim().toLowerCase(),
-        subject: "Academia HQ: School Registration Submitted",
-        html: confirmationEmailHtml,
-        ...(request_id ? { idempotencyKey: `academiahq-registration-confirmation/${request_id}` } : {}),
-      }),
-    });
-    const resBody = await res.text();
-    if (!res.ok) {
-      console.error(
-        `[handle-school-registration] Confirmation email send-email call failed (${res.status}):`,
-        resBody
+  for (const delivery of deliveries) {
+    try {
+      await sendRequestEmailOnce(
+        supabaseAdmin,
+        "school_registration",
+        registration.id,
+        delivery.deliveryType,
+        { to: delivery.to, subject: delivery.subject, html: delivery.html },
+        registration.submission_version,
       );
-    } else {
-      console.log("[handle-school-registration] Confirmation email sent to", email, resBody);
+    } catch (error) {
+      console.error(
+        `[handle-school-registration] ${delivery.kind} failed for ${registration.id}:`,
+        error,
+      );
+      failures.push(delivery.kind);
     }
-  } catch (emailError) {
-    console.error(
-      "[handle-school-registration] Failed to send confirmation email:",
-      emailError
-    );
-    // Don't fail the registration just because email failed
   }
+
+  return failures;
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed." }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 
   try {
     console.log("[handle-school-registration] invoked");
 
-    const supabaseAdmin = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
-    );
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !serviceRoleKey) {
+      console.error("[handle-school-registration] Supabase server configuration is missing.");
+      return new Response(JSON.stringify({ error: "Registration processing is unavailable." }), {
+        status: 503,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    const body = await req.json();
-    const {
-      email,
-      school_name,
-      contact_person,
-      phone,
-      address,
-      website,
-      _notify_only,
-      request_id,
-    } = body;
-
-    // ──────────────────────────────────────────────────────────────────────
-    // Validation
-    // ──────────────────────────────────────────────────────────────────────
-
-    if (!email || !school_name || !contact_person) {
-      return new Response(
-        JSON.stringify({
-          error: "Missing required fields: email, school_name, contact_person",
-        }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        }
-      );
+    let body: Record<string, unknown>;
+    try {
+      body = await readJsonObject(req, 20_000);
+    } catch (error) {
+      const bodyError = error instanceof RequestBodyError ? error : null;
+      return new Response(JSON.stringify({ error: bodyError?.message ?? "Invalid request body." }), {
+        status: bodyError?.status ?? 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
-    // Validate email format
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email.trim())) {
-      return new Response(
-        JSON.stringify({ error: "Invalid email format" }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        }
-      );
+    if (!email || email.length > 255 || !emailRegex.test(email)) {
+      return new Response(JSON.stringify({ error: "Invalid email address." }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // ──────────────────────────────────────────────────────────────────────
-    // The public form inserts the row directly, then uses this mode for the
-    // registrant confirmation email.
+    // Notification retries load all message content from the saved request.
     // ──────────────────────────────────────────────────────────────────────
 
-    if (_notify_only) {
-      if (typeof request_id !== "string" ||
-          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(request_id)) {
+    if (body._notify_only === true) {
+      const requestId = body.request_id;
+      if (
+        Object.keys(body).some((key) => !["email", "request_id", "_notify_only"].includes(key)) ||
+        typeof requestId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)
+      ) {
         return new Response(JSON.stringify({ error: "A valid registration request ID is required." }), {
           status: 400,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
 
-      const { data: registration, error: registrationError } = await supabaseAdmin
-        .from("school_registration_requests")
-        .select("id, email, school_name, contact_person, phone")
-        .eq("id", request_id)
-        .maybeSingle();
-
-      if (registrationError || !registration ||
-          registration.email.toLowerCase() !== email.trim().toLowerCase()) {
-        console.error("[handle-school-registration] Registration lookup failed:", registrationError);
-        return new Response(JSON.stringify({ error: "Registration request could not be verified." }), {
-          status: registrationError ? 500 : 404,
+      const clientIp = await getTrustedClientIp(req);
+      if (!clientIp) {
+        console.error("[handle-school-registration] Trusted client IP signature is invalid or unavailable.");
+        return new Response(JSON.stringify({ error: "Registration email retry is temporarily unavailable." }), {
+          status: 503,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
 
-      await sendRegistrationConfirmationEmail(supabaseAdmin, {
-        email: registration.email,
-        school_name: registration.school_name,
-        contact_person: registration.contact_person,
-        phone: registration.phone,
-        request_id: registration.id,
-      });
+      const { data: registration, error: registrationError } = await supabaseAdmin
+        .from("school_registration_requests")
+        .select("id, email, school_name, contact_person, phone, address, website, requested_at, submission_version")
+        .eq("id", requestId)
+        .maybeSingle();
 
+      if (registrationError) {
+        console.error("[handle-school-registration] Registration lookup failed:", registrationError);
+        return new Response(JSON.stringify({ error: "Registration request could not be verified." }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!registration || registration.email.trim().toLowerCase() !== email) {
+        return new Response(JSON.stringify({ error: "Registration request could not be verified." }), {
+          status: 404,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const requestCreatedAt = typeof registration.requested_at === "string"
+        ? Date.parse(registration.requested_at)
+        : NaN;
+      const requestAge = Date.now() - requestCreatedAt;
+      if (
+        !Number.isFinite(requestCreatedAt) ||
+        requestAge < -5 * 60 * 1000 ||
+        requestAge >= RESEND_IDEMPOTENCY_WINDOW_MS
+      ) {
+        return new Response(JSON.stringify({ error: "Registration email retry window has expired." }), {
+          status: 410,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      let retryAllowed: boolean;
+      try {
+        retryAllowed = await consumePublicNotificationRetryLimit(
+          supabaseAdmin,
+          "school_registration",
+          registration.id,
+          clientIp,
+          registration.submission_version,
+        );
+      } catch (error) {
+        console.error("[handle-school-registration] Notification retry rate limit failed:", error);
+        return new Response(JSON.stringify({ error: "Registration email retry is temporarily unavailable." }), {
+          status: 503,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!retryAllowed) {
+        return new Response(JSON.stringify({ error: "Too many notification retries. Please try again later." }), {
+          status: 429,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const notificationFailures = await sendRegistrationEmails(supabaseAdmin, registration);
       return new Response(
-        JSON.stringify({ success: true, message: "Registration confirmation processed." }),
+        JSON.stringify({ success: true, notificationFailures }),
         {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
-        }
+        },
       );
     }
 
-    // ──────────────────────────────────────────────────────────────────────
-    // Check if email already exists in requests
-    // ──────────────────────────────────────────────────────────────────────
+    if (
+      Object.keys(body).some((key) =>
+        ![
+          "email",
+          "school_name",
+          "contact_person",
+          "phone",
+          "address",
+          "website",
+          "terms_accepted_at",
+          "legal_version",
+        ].includes(key)
+      )
+    ) {
+      return new Response(JSON.stringify({ error: "Invalid school registration details." }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const schoolName = body.school_name;
+    const contactPerson = body.contact_person;
+    const phone = body.phone;
+    const address = body.address;
+    const website = body.website;
+    const termsAcceptedAt = body.terms_accepted_at;
+    const legalVersion = body.legal_version;
+    if (
+      typeof schoolName !== "string" || !schoolName.trim() || schoolName.trim().length > 255 ||
+      typeof contactPerson !== "string" || !contactPerson.trim() || contactPerson.trim().length > 255 ||
+      (phone !== undefined && phone !== null && (typeof phone !== "string" || phone.length > 20)) ||
+      (address !== undefined && address !== null && (typeof address !== "string" || address.length > 10_000)) ||
+      (website !== undefined && website !== null && (typeof website !== "string" || website.length > 255)) ||
+      typeof termsAcceptedAt !== "string" || !Number.isFinite(Date.parse(termsAcceptedAt)) ||
+      typeof legalVersion !== "string" || !legalVersion.trim() || legalVersion.length > 40
+    ) {
+      return new Response(JSON.stringify({ error: "Invalid school registration details." }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const clientIp = await getTrustedClientIp(req);
+    if (!clientIp) {
+      console.error("[handle-school-registration] Trusted client IP header is unavailable.");
+      return new Response(JSON.stringify({ error: "Registration is temporarily unavailable." }), {
+        status: 503,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    let allowed: boolean;
+    try {
+      allowed = await consumePublicRequestLimit(
+        supabaseAdmin,
+        "school_registration",
+        email,
+        clientIp,
+      );
+    } catch (error) {
+      console.error("[handle-school-registration] Rate limit check failed:", error);
+      return new Response(JSON.stringify({ error: "Registration is temporarily unavailable." }), {
+        status: 503,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (!allowed) {
+      return new Response(JSON.stringify({ error: "Too many requests. Please try again later." }), {
+        status: 429,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const { data: existingReq, error: queryError } = await supabaseAdmin
       .from("school_registration_requests")
-      .select("id, status")
-      .eq("email", email.trim().toLowerCase())
+      .select("id, status, submission_version")
+      .ilike("email", email.replace(/[\\%_]/g, "\\$&"))
       .single();
 
     if (queryError && queryError.code !== "PGRST116") {
@@ -244,8 +334,7 @@ Deno.serve(async (req) => {
         console.log(
           `[handle-school-registration] Allowing re-submission for ${email}`
         );
-        // Update existing rejection to pending
-        const { error: updateError } = await supabaseAdmin
+        const { data: resubmittedRequest, error: updateError } = await supabaseAdmin
           .from("school_registration_requests")
           .update({
             status: "pending",
@@ -253,8 +342,13 @@ Deno.serve(async (req) => {
             rejection_reason: null,
             reviewed_by: null,
             reviewed_at: null,
+            submission_version: existingReq.submission_version + 1,
           })
-          .eq("id", existingReq.id);
+          .eq("id", existingReq.id)
+          .eq("status", "rejected")
+          .eq("submission_version", existingReq.submission_version)
+          .select("id, email, school_name, contact_person, phone, address, website, requested_at, submission_version")
+          .maybeSingle();
 
         if (updateError) {
           console.error("[handle-school-registration] Update error:", updateError);
@@ -266,12 +360,23 @@ Deno.serve(async (req) => {
             }
           );
         }
+        if (!resubmittedRequest) {
+          return new Response(
+            JSON.stringify({ error: "This registration was already resubmitted. Please refresh and try again." }),
+            {
+              status: 409,
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            }
+          );
+        }
 
+        const notificationFailures = await sendRegistrationEmails(supabaseAdmin, resubmittedRequest);
         return new Response(
           JSON.stringify({
             success: true,
             message:
               "Registration resubmitted. We will review it shortly.",
+            notificationFailures,
           }),
           {
             status: 200,
@@ -288,15 +393,17 @@ Deno.serve(async (req) => {
     const { data: newRequest, error: insertError } = await supabaseAdmin
       .from("school_registration_requests")
       .insert({
-        email: email.trim().toLowerCase(),
-        school_name: school_name.trim(),
-        contact_person: contact_person.trim(),
-        phone: phone?.trim() || null,
-        address: address?.trim() || null,
-        website: website?.trim() || null,
+        email,
+        school_name: schoolName.trim(),
+        contact_person: contactPerson.trim(),
+        phone: typeof phone === "string" ? phone.trim() || null : null,
+        address: typeof address === "string" ? address.trim() || null : null,
+        website: typeof website === "string" ? website.trim() || null : null,
+        terms_accepted_at: termsAcceptedAt,
+        legal_version: legalVersion.trim(),
         status: "pending",
       })
-      .select("id, email, school_name")
+      .select("id, email, school_name, contact_person, phone, address, website, requested_at, submission_version")
       .single();
 
     if (insertError) {
@@ -314,19 +421,14 @@ Deno.serve(async (req) => {
     // Send confirmation email to the school
     // ──────────────────────────────────────────────────────────────────────
 
-    await sendRegistrationConfirmationEmail(supabaseAdmin, {
-      email,
-      school_name,
-      contact_person,
-      phone,
-      request_id: newRequest?.id,
-    });
+    const notificationFailures = await sendRegistrationEmails(supabaseAdmin, newRequest);
     return new Response(
       JSON.stringify({
         success: true,
         message:
           "Registration submitted successfully. We will review your application and contact you within 24-48 hours.",
         registration_id: newRequest?.id,
+        notificationFailures,
       }),
       {
         status: 200,
@@ -337,7 +439,7 @@ Deno.serve(async (req) => {
     console.error("[handle-school-registration] Unhandled exception:", err?.message);
     return new Response(
       JSON.stringify({
-        error: err?.message ?? "Internal server error",
+        error: "Registration processing failed. Please try again.",
       }),
       {
         status: 500,

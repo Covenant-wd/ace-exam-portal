@@ -2,3 +2,12 @@ project_id = "xpuietzepndkxtkdmmoj"
 
 [functions.send-email]
 verify_jwt = false
+
+[functions.handle-school-registration]
+verify_jwt = true
+
+[functions.notify-implementation-request]
+verify_jwt = true
+
+[functions.send-notification-email]
+verify_jwt = true

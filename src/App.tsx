@@ -9,6 +9,7 @@ import { Loader2 } from "lucide-react";
 
 // Lazy-loaded pages for faster initial load
 const Index = lazy(() => import("./pages/Index"));
+const SetPassword = lazy(() => import("./pages/auth/SetPassword"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const VerifyReceipt = lazy(() => import("./pages/VerifyReceipt"));
 const Exams = lazy(() => import("./pages/admin/Exams"));
@@ -118,6 +119,7 @@ function AppRoutes() {
     <Suspense fallback={<PageLoader />}>
       <Routes>
         <Route path="/" element={<Index />} />
+        <Route path="/auth/set-password" element={<SetPassword />} />
 
         {/* Public receipt check — opened by the QR code on a printed fee receipt */}
         <Route path="/verify-receipt/:ref" element={<VerifyReceipt />} />

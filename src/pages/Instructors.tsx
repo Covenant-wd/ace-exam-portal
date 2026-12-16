@@ -131,11 +131,8 @@ export default function Instructors() {
 
         // Send welcome email (non-blocking — failure won't affect creation)
         sendInstructorWelcomeEmail({
-          to: email,
-          instructorName: fullName,
-          schoolName: document.title || "School",
-          loginUrl: window.location.origin,
-          password,
+          userId: newUserId,
+          schoolId: schoolId!,
         }).catch(() => {});
 
         toast.success("Instructor created");

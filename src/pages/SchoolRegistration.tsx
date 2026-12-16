@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { LEGAL_VERSION } from "@/lib/legalContent";
-import { sendRequestNotificationEmail } from "@/lib/email";
+import { invokePublicRequest } from "@/lib/publicRequest";
 
 // ── Status check helper ───────────────────────────────────────────────────────
 const STATUS_CONFIG = {
@@ -85,88 +85,41 @@ export default function SchoolRegistration() {
       const email    = formData.email.trim().toLowerCase();
       const schoolName     = formData.school_name.trim();
       const contactPerson  = formData.contact_person.trim();
-      const requestId = crypto.randomUUID();
-
-      // ── Step 1: Check for duplicate email directly via the DB client.
-      // The RLS policy allows unauthenticated SELECT only by matching email in
-      // auth.users, so an anonymous user can't read others' rows. We use the
-      // service-role-equivalent path by relying on the edge function for this
-      // only as a fallback — the primary duplicate check is here using maybeSingle()
-      // which returns null (not an error) when no row exists.
-      // The anon key can read rows where the RLS policy passes. Since the policy
-      // for SELECT is "email = (auth.users where id = auth.uid())" and the user
-      // is unauthenticated, auth.uid() is null → the SELECT RLS won't match.
-      // BUT — there's also the super_admin policy. Neither applies here.
-      // So we skip the client-side check and rely on the DB unique constraint / edge fn.
-
-      // ── Step 2: Insert directly via the Supabase client (anon key).
-      // RLS policy "Schools can insert their registration" has WITH CHECK (true),
-      // meaning any caller — including unauthenticated — can INSERT. This avoids
-      // calling the edge function entirely for the core submission, which was
-      // causing FunctionsFetchError (CORS preflight failure when function is not
-      // yet deployed or during cold starts on a brand-new Supabase project).
-      const { error: insertError } = await (supabase as any)
-        .from("school_registration_requests")
-        .insert({
-          id: requestId,
-          email,
-          school_name:    schoolName,
-          contact_person: contactPerson,
-          phone:   formData.phone?.trim()   || null,
-          address: formData.address?.trim() || null,
-          website: formData.website?.trim() || null,
-          status: "pending",
-          // Proof of consent — the database rejects registrations without these
-          terms_accepted_at: new Date().toISOString(),
-          legal_version: LEGAL_VERSION,
-        });
-        // NOTE: No .select() here — the SELECT RLS policies block unauthenticated
-        // users from reading back rows. PostgREST translates .select() into an
-        // INSERT...RETURNING clause, and a blocked RETURNING is reported by
-        // PostgREST as "new row violates row-level security policy". We don't
-        // need the returned ID for anything, so simply omit .select().
-
-      if (insertError) {
-        // PostgreSQL unique violation on email column
-        if (insertError.code === "23505") {
-          toast.error("A registration request with this email already exists. Use the 'Check Status' tab to see its current status.");
-          setLoading(false);
-          return;
+      const { data, error } = await invokePublicRequest("handle-school-registration", {
+        email,
+        school_name: schoolName,
+        contact_person: contactPerson,
+        phone: formData.phone?.trim() || null,
+        address: formData.address?.trim() || null,
+        website: formData.website?.trim() || null,
+        terms_accepted_at: new Date().toISOString(),
+        legal_version: LEGAL_VERSION,
+      });
+      if (error || data?.success !== true) {
+        let responseError: string | undefined;
+        const context = error && typeof error === "object" && "context" in error
+          ? error.context
+          : null;
+        if (context instanceof Response) {
+          try {
+            const responseBody = await context.clone().json();
+            if (typeof responseBody?.error === "string") responseError = responseBody.error;
+          } catch {
+            // Use the generic error when no response message is available.
+          }
         }
-        console.error("Insert error:", insertError);
-        toast.error(insertError.message || "Registration failed. Please try again.");
-        setLoading(false);
+        const message = data?.error || responseError || error?.message || "Registration failed. Please try again.";
+        if (message.toLowerCase().includes("already exists") || message.toLowerCase().includes("already pending")) {
+          toast.error("A registration request with this email already exists. Use the 'Check Status' tab to see its current status.");
+        } else {
+          toast.error(message);
+        }
         return;
       }
 
-      try {
-        const sent = await sendRequestNotificationEmail({
-          requestType: "school_registration",
-          requestId,
-          schoolName,
-          contactName: contactPerson,
-          email,
-          phone: formData.phone?.trim() || undefined,
-          address: formData.address?.trim() || undefined,
-          website: formData.website?.trim() || undefined,
-          submittedAt: new Date().toISOString(),
-        });
-        if (!sent) {
-          console.error("[SchoolRegistration] Admin request notification failed for:", requestId);
-        }
-      } catch (emailError) {
-        console.error("[SchoolRegistration] Admin request notification threw:", emailError);
+      if (data.notificationFailures?.length) {
+        console.warn("[SchoolRegistration] Request email delivery failed:", data.notificationFailures);
       }
-
-      // This call remains dedicated to the registrant confirmation email.
-      supabase.functions
-        .invoke("handle-school-registration", {
-          body: { ...formData, request_id: requestId, _notify_only: true },
-        })
-        .catch((err) => {
-          // Silently swallow — registration already succeeded above.
-          console.warn("[SchoolRegistration] Email notification invoke failed (non-critical):", err?.message);
-        });
 
       toast.success("Registration submitted successfully! We'll review your application within 24–48 hours.");
       setAcceptedLegal(false);

@@ -1,7 +1,6 @@
 import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { supabase } from "@/integrations/supabase/client";
-import { sendImplementationConfirmationEmail, sendRequestNotificationEmail } from "@/lib/email";
+import { invokePublicRequest } from "@/lib/publicRequest";
 import {
   Building2, User, Phone, Mail, GraduationCap, Users, MapPin,
   MessageSquare, CheckCircle2, Loader2, ChevronDown, CalendarCheck,
@@ -132,83 +131,40 @@ export default function RequestDemoSection({
     const requestBookVisit = mode === "combined" ? bookVisit : true;
 
     try {
-      // 1. Server-side rate limit check
-      const { data: allowed, error: rateLimitError } = await supabase.rpc("check_impl_request_rate_limit", {
-        p_email: normalizedEmail,
+      const { data, error } = await invokePublicRequest("notify-implementation-request", {
+        action: "submit",
+        school_name: schoolName.trim(),
+        contact_name: contactName.trim(),
+        phone: phone.trim(),
+        email: normalizedEmail,
+        school_type: schoolType,
+        student_count: studentCount,
+        location: location.trim(),
+        services_needed: requestServices,
+        message: message.trim() || null,
+        book_visit: requestBookVisit,
       });
-      if (rateLimitError) {
-        console.error("[RequestDemo] Rate limit check failed:", rateLimitError);
-        setSubmitError("We couldn't check recent requests for this email right now. Please try again shortly.");
-        return;
-      }
-      if (allowed === false) {
-        setSubmitError("A request using this email address was submitted in the past hour. Please try again later.");
-        return;
-      }
-      if (allowed !== true) {
-        console.error("[RequestDemo] Rate limit check returned no decision.");
-        setSubmitError("We couldn't check recent requests for this email right now. Please try again shortly.");
-        return;
-      }
-
-      // 2. Save to database
-      const requestId = crypto.randomUUID();
-      const { error: insertErr } = await supabase
-        .from("implementation_requests")
-        .insert({
-          id:             requestId,
-          school_name:    schoolName.trim(),
-          contact_name:   contactName.trim(),
-          phone:          phone.trim(),
-          email:          normalizedEmail,
-          school_type:    schoolType,
-          student_count:  studentCount,
-          location:       location.trim(),
-          services_needed: requestServices,
-          message:        message.trim() || null,
-          book_visit:     requestBookVisit,
-          status:         "New",
-        });
-
-      if (insertErr) throw insertErr;
-
-      try {
-        const sent = await sendRequestNotificationEmail({
-          requestType: mode === "demo" ? "product_demo" : "implementation",
-          requestId,
-          schoolName: schoolName.trim(),
-          contactName: contactName.trim(),
-          email: normalizedEmail,
-          phone: phone.trim(),
-          schoolType,
-          studentCount,
-          location: location.trim(),
-          servicesNeeded: requestServices,
-          message: message.trim() || undefined,
-          bookVisit: requestBookVisit,
-          submittedAt: new Date().toISOString(),
-        });
-        if (!sent) {
-          console.error("[RequestDemo] Admin request notification failed for:", requestId);
+      if (error || data?.success !== true) {
+        console.error("[RequestDemo] Request submission failed:", error ?? data);
+        const context = error && typeof error === "object" && "context" in error
+          ? error.context
+          : null;
+        if (context instanceof Response) {
+          try {
+            const responseBody = await context.clone().json();
+            if (typeof responseBody?.error === "string") {
+              setSubmitError(responseBody.error);
+              return;
+            }
+          } catch {
+            // Use the generic error below when the response body is unavailable.
+          }
         }
-      } catch (emailErr) {
-        console.error("[RequestDemo] Admin request notification threw:", emailErr);
+        setSubmitError(data?.error || error?.message || "Something went wrong. Please try again.");
+        return;
       }
-
-      // 3. Send the confirmation to the requester without making submission depend on email delivery.
-      // Confirmation to requester — await so errors surface in logs
-      try {
-        const sent = await sendImplementationConfirmationEmail({
-          to:             normalizedEmail,
-          contactName:    contactName.trim(),
-          schoolName:     schoolName.trim(),
-          servicesNeeded: requestServices,
-        });
-        if (!sent) {
-          console.error("[RequestDemo] Confirmation email failed to send to:", normalizedEmail);
-        }
-      } catch (emailErr) {
-        console.error("[RequestDemo] Confirmation email threw:", emailErr);
+      if (data.notificationFailures?.length) {
+        console.error("[RequestDemo] Request email operation failed:", data.notificationFailures);
       }
 
       setSubmitted(true);

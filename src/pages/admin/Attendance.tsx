@@ -138,60 +138,7 @@ export default function Attendance() {
       try {
         const notifEnabled = await isNotificationEnabled(schoolId!, "notify_attendance_absent");
         if (!notifEnabled) throw new Error("skip");
-        const absentStudents = Array.from(records.values()).filter(r => r.status === "absent");
-        const className = classes.find(c => c.id === selectedClass)?.name || "";
-        const resolvedSchoolName = schoolName || document.title || "School";
-        // BUG FIX: Collect all student IDs and fetch parent data in bulk instead of
-        // sequential per-student await calls (which time out for large classes)
-        const absentStudentIds = absentStudents.map(a => a.student_id);
-        if (absentStudentIds.length === 0) throw new Error("skip");
-        const [parentLinksRes, parentProfilesRes] = await Promise.all([
-          supabase.from("parent_students").select("parent_id, student_id").in("student_id", absentStudentIds),
-          supabase.from("profiles").select("user_id, full_name").in("user_id",
-            // We'll refetch with actual parent IDs below — placeholder for the structure
-            absentStudentIds
-          ),
-        ]);
-        // Group parent IDs by student
-        const studentParentMap = new Map<string, string[]>();
-        for (const link of (parentLinksRes.data || [])) {
-          if (!studentParentMap.has(link.student_id)) studentParentMap.set(link.student_id, []);
-          studentParentMap.get(link.student_id)!.push(link.parent_id);
-        }
-        // Fetch all unique parent emails in one RPC call
-        const allParentIds = [...new Set((parentLinksRes.data || []).map((l: any) => l.parent_id))];
-        const [parentEmailRows, parentProfileRows] = allParentIds.length > 0
-          ? await Promise.all([
-              supabase.rpc("get_user_emails_by_ids", { _user_ids: allParentIds }),
-              supabase.from("profiles").select("user_id, full_name").in("user_id", allParentIds),
-            ])
-          : [{ data: [] }, { data: [] }];
-        const parentEmailMap = new Map<string, string>();
-        for (const r of (parentEmailRows.data || [])) {
-          if (r.email) parentEmailMap.set(r.user_id, r.email);
-        }
-        const parentNameMap = new Map<string, string>();
-        for (const r of (parentProfileRows.data || [])) {
-          parentNameMap.set(r.user_id, r.full_name);
-        }
-        // Send all emails in parallel
-        await Promise.all(absentStudents.map(async (absent) => {
-          const studentProfile = students.find(s => s.user_id === absent.student_id);
-          if (!studentProfile) return;
-          const parentIds = studentParentMap.get(absent.student_id) || [];
-          const emails = parentIds.map(pid => parentEmailMap.get(pid)).filter(Boolean) as string[];
-          if (emails.length === 0) return;
-          const parentName = parentIds.length > 0 ? (parentNameMap.get(parentIds[0]) || "Parent") : "Parent";
-          await sendAbsentNotificationEmail({
-            to: emails,
-            parentName,
-            studentName: studentProfile.full_name,
-            schoolName: resolvedSchoolName,
-            className,
-            date: selectedDate,
-            loginUrl: window.location.origin,
-          });
-        }));
+        await sendAbsentNotificationEmail({ classId: selectedClass, date: selectedDate });
       } catch {}
     } catch (err: any) { toast.error(err.message); }
     setSaving(false);

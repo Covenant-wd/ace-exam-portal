@@ -92,12 +92,11 @@ export default function OutreachOfficers() {
         _school_id: null,
       } as any);
       if (error) throw error;
+      if (typeof data !== "string") throw new Error("Failed to create outreach officer account.");
       // Send welcome email
       try {
         await sendOutreachOfficerWelcomeEmail({
-          to: email, officerName: fullName,
-          loginUrl: `${window.location.origin}/outreach/login`,
-          password,
+          userId: data,
         });
       } catch (e) { console.error("Welcome email failed:", e); }
       toast.success("Outreach officer created");

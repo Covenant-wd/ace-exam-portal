@@ -157,23 +157,20 @@ export default function SuperAdminUsers() {
       toast.error("Please enter a subject and message");
       return;
     }
-    const emails = Array.from(
-      new Set(mailRecipients.map(u => u.email).filter(Boolean))
-    );
-    if (emails.length === 0) {
-      toast.error("No recipients with a valid email address");
+    const userIds = Array.from(new Set(mailRecipients.map((user) => user.user_id)));
+    if (userIds.length === 0) {
+      toast.error("No recipients selected");
       return;
     }
     setMailSending(true);
     try {
       const ok = await sendPlatformBroadcastEmail({
-        to: emails,
+        userIds,
         subject: mailSubject.trim(),
         message: mailMessage.trim(),
-        loginUrl: window.location.origin,
       });
       if (!ok) throw new Error("Failed to send email. Please try again.");
-      toast.success(`Email sent to ${emails.length} user${emails.length === 1 ? "" : "s"}.`);
+      toast.success(`Email sent to ${userIds.length} user${userIds.length === 1 ? "" : "s"}.`);
       setMailOpen(false);
       setMailSubject("");
       setMailMessage("");

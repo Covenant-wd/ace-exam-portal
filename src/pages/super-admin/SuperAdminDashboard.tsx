@@ -232,9 +232,8 @@ export default function SuperAdminDashboard() {
       const school = schools.find(s => s.id === assignSchoolId);
       if (school) {
         sendAdminWelcomeEmail({
-          to: adminEmail, adminName, schoolName: school.name,
-          loginUrl: `${window.location.origin}/school/${school.slug}`,
-          password: adminPassword,
+          userId: newUserId,
+          schoolId: assignSchoolId,
         }).catch(() => {});
       }
       toast.success("School admin created successfully");

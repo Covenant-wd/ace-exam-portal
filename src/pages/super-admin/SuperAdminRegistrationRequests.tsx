@@ -98,7 +98,6 @@ export default function SuperAdminRegistrationRequests() {
   const [approveOpen, setApproveOpen] = useState(false);
   const [approveTarget, setApproveTarget] = useState<RegistrationRequest | null>(null);
   const [adminEmail, setAdminEmail] = useState("");
-  const [adminPassword, setAdminPassword] = useState("");
   const [adminName, setAdminName] = useState("");
   const [approveSaving, setApproveSaving] = useState(false);
 
@@ -157,18 +156,13 @@ export default function SuperAdminRegistrationRequests() {
     setApproveTarget(req);
     setAdminEmail(req.email);
     setAdminName(req.contact_person);
-    setAdminPassword("");
     setApproveOpen(true);
   }
 
   async function handleApprove() {
     if (!approveTarget || !user) return;
-    if (!adminEmail.trim() || !adminPassword.trim() || !adminName.trim()) {
-      toast.error("Please fill in all admin credential fields");
-      return;
-    }
-    if (adminPassword.length < 8) {
-      toast.error("Password must be at least 8 characters");
+    if (!adminEmail.trim() || !adminName.trim()) {
+      toast.error("Please fill in the administrator name and email");
       return;
     }
 
@@ -186,7 +180,7 @@ export default function SuperAdminRegistrationRequests() {
             action: "approve",
             registration_id: approveTarget.id,
             admin_email: adminEmail.trim(),
-            admin_password: adminPassword.trim(),
+            admin_name: adminName.trim(),
           },
         }
       );
@@ -569,7 +563,7 @@ export default function SuperAdminRegistrationRequests() {
           <div className="space-y-4 py-1">
             <div className="rounded-lg bg-[#F4F1E9] border border-[#D7D2C8] p-3 text-sm text-[#68716C] flex gap-2">
               <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
-              <p>Set the admin login credentials for this school. The admin will use these to sign in.</p>
+              <p>A secure, single-use password setup link will be sent to the administrator email after approval.</p>
             </div>
 
             <div className="space-y-2">
@@ -593,21 +587,6 @@ export default function SuperAdminRegistrationRequests() {
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="approve-password">
-                Admin Password <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="approve-password"
-                type="password"
-                value={adminPassword}
-                onChange={e => setAdminPassword(e.target.value)}
-                placeholder="Min. 8 characters"
-              />
-              <p className="text-xs text-muted-foreground">
-                Share these credentials with the school admin securely.
-              </p>
-            </div>
           </div>
 
           <DialogFooter className="gap-2">

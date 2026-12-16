@@ -196,12 +196,8 @@ export default function Students() {
         // Send welcome email
         try {
           await sendStudentWelcomeEmail({
-            to: form.email.trim(),
-            studentName: fullName,
-            schoolName: schoolName || "School",
-            loginUrl: `${window.location.origin}/student/login`,
-            password: form.password,
-            username: form.username || undefined,
+            userId: newUserId,
+            schoolId: schoolId!,
           });
         } catch (e) { console.error("Student welcome email failed:", e); }
 

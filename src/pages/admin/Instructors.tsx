@@ -309,11 +309,8 @@ export default function Instructors() {
         isNotificationEnabled(schoolId!, "notify_welcome_email").then(enabled => {
           if (!enabled) return;
           sendInstructorWelcomeEmail({
-            to: email,
-            instructorName: fullName,
-            schoolName: schoolName || document.title || "School",
-            loginUrl: window.location.origin,
-            password,
+            userId: newUserId,
+            schoolId: schoolId!,
           }).catch(() => {});
         });
         toast.success("Instructor created");

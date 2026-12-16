@@ -229,12 +229,8 @@ export default function Parents() {
         isNotificationEnabled(schoolId!, "notify_welcome_email").then(enabled => {
           if (!enabled) return;
           sendParentWelcomeEmail({
-            to: email,
-            parentName: fullName,
-            schoolName: schoolName || document.title || "School",
-            loginUrl: window.location.origin,
-            username,
-            childNames: childNameList,
+            userId: newUserId,
+            schoolId: schoolId!,
           }).catch(() => {});
         });
       }

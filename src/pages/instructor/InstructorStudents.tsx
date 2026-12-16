@@ -238,12 +238,8 @@ export default function InstructorStudents() {
           isNotificationEnabled(schoolId, "notify_welcome_email").then((enabled) => {
             if (!enabled) return;
             sendStudentWelcomeEmail({
-              to: form.email.trim().toLowerCase(),
-              studentName: fullName,
-              schoolName: schoolName || document.title || "School",
-              loginUrl: window.location.origin,
-              password: form.password,
-              username: form.username || undefined,
+              userId: newUserId,
+              schoolId: schoolId,
             }).catch(() => {});
           });
         }

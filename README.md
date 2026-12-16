@@ -263,9 +263,12 @@ Create a `.env` file in the project root:
 ```env
 VITE_SUPABASE_URL=https://your-project-ref.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=your-supabase-anon-key
+VITE_PUBLIC_REQUEST_PROXY_URL=https://your-worker.example.workers.dev/public-requests
 ```
 
 > The Supabase anon key is safe to expose in the browser. All data access is controlled by Row Level Security (RLS) policies in PostgreSQL — never by the client key.
+
+`VITE_PUBLIC_REQUEST_PROXY_URL` is the Cloudflare Worker base URL ending in `/public-requests`. Public school-registration and implementation submissions must use this proxy; direct browser calls to their Supabase Edge Functions are rejected because they lack a trusted client-IP assertion.
 
 ---
 
@@ -282,6 +285,29 @@ In **Supabase Dashboard → Project Settings → Edge Functions → Secrets**, a
 | Key | Value |
 |---|---|
 | `RESEND_API_KEY` | Your Resend API key (starts with `re_`) |
+| `EMAIL_INVOKE_SECRET` | Long random shared secret used only by server-side Edge Functions to authenticate to `send-email` |
+| `PUBLIC_REQUEST_RATE_LIMIT_HMAC_SECRET` | Random secret of at least 32 bytes, shared with the public-request Cloudflare Worker |
+
+Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. Ensure `SUPABASE_ANON_KEY` is the legacy JWT-form anon key required by `verify_jwt` and the internal dispatcher. Never add the service-role key, `EMAIL_INVOKE_SECRET`, or HMAC secret to a `VITE_` variable.
+
+### Public request trusted proxy
+
+The public school registration and implementation-request functions require a signed client-IP assertion from a trusted Cloudflare Worker. Do not expose the Supabase Edge Function URLs as the browser form endpoint and do not forward a browser-supplied IP header as trusted identity.
+
+Deploy `cloudflare/public-request-proxy.ts` as a Cloudflare Worker and configure these Worker variables/secrets:
+
+| Worker binding | Type | Required value |
+|---|---|---|
+| `SUPABASE_URL` | Variable | This project's HTTPS Supabase URL |
+| `SUPABASE_ANON_KEY` | Secret | The legacy JWT-form Supabase anon key. The functions have `verify_jwt = true` and require this key as a Bearer JWT; a newer `sb_publishable_...` key is not a JWT. |
+| `PUBLIC_REQUEST_RATE_LIMIT_HMAC_SECRET` | Secret | Same random value set in Supabase Edge Function secrets; at least 32 bytes |
+| `ALLOWED_ORIGINS` | Variable | Comma-separated exact browser origins, such as `https://academiahq.pro,https://www.academiahq.pro`; add only origins actually used |
+
+Expose the Worker route as `/public-requests/<function-name>` and set `VITE_PUBLIC_REQUEST_PROXY_URL` to the Worker origin plus `/public-requests`. The Worker derives the IP from Cloudflare's edge-provided `CF-Connecting-IP`, signs it with a timestamp, limits request-body size, and forwards only the two allowed public request functions. If Cloudflare is not the trusted ingress, configure an equivalent proxy that overwrites/derives client IP at the trusted edge and produces the same HMAC assertion; never trust an unsigned forwarded header.
+
+Apply the public request rate-limit migration before deploying the updated Edge Functions. The SQL RPC uses the HMAC identifiers and remains executable only by `service_role`. No rate-limit IP can be established when requests bypass the trusted proxy, so those requests fail closed.
+
+Password setup emails use Supabase Auth recovery links. Add `https://academiahq.pro/auth/set-password` to **Authentication → URL Configuration → Redirect URLs** in the Supabase Dashboard; do not broaden the redirect allow-list to arbitrary domains.
 
 ### 3. Deploy Edge Functions
 
@@ -297,6 +323,10 @@ supabase link --project-ref your-project-ref
 
 # Deploy all functions
 supabase functions deploy send-email
+supabase functions deploy send-notification-email
+supabase functions deploy handle-school-registration
+supabase functions deploy notify-implementation-request
+supabase functions deploy approve-school-registration
 supabase functions deploy manage-student
 supabase functions deploy manage-instructor
 supabase functions deploy manage-parent
@@ -323,7 +353,11 @@ All functions are written in Deno TypeScript and run on the Supabase Edge runtim
 
 | Function | Purpose |
 |---|---|
-| `send-email` | Dispatches transactional emails via the Resend API. Accepts `to`, `subject`, `html`. Returns `{ success: true }` on success. |
+| `send-email` | Internal-only Resend dispatcher. Requires the server-side `EMAIL_INVOKE_SECRET`; browser clients must use purpose-specific notification operations. |
+| `send-notification-email` | Authenticated structured notifications, with server-side recipient resolution, authorization, templates and password setup links. |
+| `handle-school-registration` | Validates and stores public registration requests, applies rate limits and sends request notifications. Requires the trusted proxy for client-IP assertions. |
+| `notify-implementation-request` | Validates and stores public implementation requests, applies rate limits and sends request notifications. Requires the trusted proxy for client-IP assertions. |
+| `approve-school-registration` | Super Admin-only registration approval, school-admin account creation and password setup email. |
 | `manage-student` | Creates a student auth account in `auth.users`, inserts their profile and assigns the `student` role. |
 | `manage-instructor` | Creates an instructor auth account with configurable subject and class permissions. |
 | `manage-parent` | Creates a parent account and links them to student children. |
@@ -337,12 +371,13 @@ All user-management functions use the **service role key** server-side so they c
 
 ### How the flow works
 
-1. An action occurs (e.g. admin marks a student absent)
-2. The frontend checks `isNotificationEnabled(schoolId, "notify_attendance_absent")`
-3. If enabled, it fetches recipient emails via Supabase RPC: `get_user_emails_by_ids`, `get_email_by_user_id`, or `get_school_students_only`
-4. Calls `sendEmail({ to, subject, html })` in `src/lib/email.ts`
-5. `sendEmail` invokes the `send-email` Edge Function in batches of up to 45 recipients
-6. The Edge Function sends via Resend using `Academia HQ <support@academiahq.pro>`
+1. A school action occurs (for example, an administrator records a fee payment).
+2. The frontend checks the relevant school notification setting and invokes `send-notification-email` with the event or user IDs.
+3. The Edge Function authenticates and authorizes the caller, resolves recipients and message content from Supabase records, and renders the email server-side.
+4. It calls the internal-only `send-email` Edge Function, which forwards messages to Resend in batches of up to 50 recipients.
+5. Delivery uses stable idempotency keys so retries do not create duplicate messages.
+
+The browser never chooses notification recipients or supplies notification HTML. Public school-registration and implementation-request emails are handled by their respective Edge Functions and use server-controlled recipients, trusted-proxy IP verification, rate limits, delivery claims, and Resend idempotency.
 
 ### Notification settings
 

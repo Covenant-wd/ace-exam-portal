@@ -142,46 +142,18 @@ export default function Announcements() {
           .eq("id", editing.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("announcements").insert(payload);
+        const { data: announcement, error } = await supabase
+          .from("announcements")
+          .insert(payload)
+          .select("id")
+          .single();
         if (error) throw error;
 
         // Send email notifications (non-fatal)
         try {
           const notifEnabled = await isNotificationEnabled(schoolId, "notify_announcement");
           if (!notifEnabled) throw new Error("skip");
-          let userIds: string[] = [];
-          if (isInstructor) {
-            // Instructors only notify the students of their chosen class.
-            const { data: stu } = await supabase.rpc("get_school_students_only", { _school_id: schoolId });
-            userIds = ((stu as any[]) || [])
-              .filter((s: any) => s.class_id === targetClass)
-              .map((s: any) => s.user_id);
-          } else {
-            const targetRoles = targetRole === "all"
-              ? ["student", "instructor", "parent"]
-              : [targetRole];
-            const { data: roleRows } = await supabase
-              .from("user_roles")
-              .select("user_id")
-              .in("role", targetRoles as any)
-              .eq("school_id", schoolId);
-            userIds = (roleRows || []).map((r: any) => r.user_id);
-          }
-          if (userIds.length > 0) {
-            const { data: emailRows } = await supabase.rpc("get_user_emails_by_ids", {
-              _user_ids: userIds,
-            });
-            const emails = (emailRows || []).map((r: any) => r.email).filter(Boolean);
-            if (emails.length > 0) {
-              await sendAnnouncementEmail({
-                to: emails,
-                schoolName: schoolName || document.title || "School",
-                title: title.trim(),
-                content: content.trim(),
-                loginUrl: window.location.origin,
-              });
-            }
-          }
+          await sendAnnouncementEmail({ announcementId: announcement.id });
         } catch {
           // Notification failure is non-fatal
         }
