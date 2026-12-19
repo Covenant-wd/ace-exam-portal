@@ -58,6 +58,7 @@ const StudentResults = lazy(() => import("./pages/student/StudentResults"));
 const InstructorDashboard = lazy(() => import("./pages/instructor/InstructorDashboard"));
 const Parents = lazy(() => import("./pages/admin/Parents"));
 const ParentDashboard = lazy(() => import("./pages/parent/ParentDashboard"));
+const SubscriptionHelp = lazy(() => import("./pages/SubscriptionHelp"));
 
 // ─── React Query ─────────────────────────────────────────────────────────────
 const queryClient = new QueryClient({
@@ -155,6 +156,10 @@ function AppRoutes() {
         <Route path="/auth/admin" element={<Navigate to="/" replace />} />
         <Route path="/auth/student" element={<Navigate to="/" replace />} />
 
+        {/* Subscription assistance routes */}
+        <Route path="/admin/subscription" element={<SubscriptionHelp />} />
+        <Route path="/instructor/subscription" element={<SubscriptionHelp />} />
+        
         {/* Admin routes */}
         <Route path="/admin" element={<ProtectedRoute requiredRole="admin"><DashboardLayout><AdminDashboard /></DashboardLayout></ProtectedRoute>} />
         <Route path="/admin/sessions" element={<ProtectedRoute requiredRole="admin"><DashboardLayout><Sessions /></DashboardLayout></ProtectedRoute>} />

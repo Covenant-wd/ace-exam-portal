@@ -1,0 +1,11 @@
+﻿{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "academia-hq-public-request-proxy",
+  "main": "cloudflare/public-request-proxy.ts",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "vars": {
+    "SUPABASE_URL": "https://xpuietzepndkxtkdmmoj.supabase.co",
+    "ALLOWED_ORIGINS": "https://academiahq.pro,https://www.academiahq.pro"
+  }
+}

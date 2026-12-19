@@ -7,55 +7,88 @@
  * Integrated in DashboardLayout.tsx around the <main> tag.
  * Students, parents, super_admin, and outreach_officers bypass this guard.
  */
+
 import type { ReactNode } from "react";
-import { ShieldOff, CreditCard, Mail } from "lucide-react";
+import { ShieldOff, MessageCircle, Phone } from "lucide-react";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useAuth } from "@/lib/auth";
 
-const BYPASS_ROLES = new Set(["super_admin", "outreach_officer", "student", "parent"]);
+const BYPASS_ROLES = new Set([
+  "super_admin",
+  "outreach_officer",
+  "student",
+  "parent",
+]);
 
-export default function SubscriptionGuard({ children }: { children: ReactNode }) {
+export default function SubscriptionGuard({
+  children,
+}: {
+  children: ReactNode;
+}) {
   const { role } = useAuth();
   const { isSuspended, isLoading } = useSubscription();
 
-  // Never block non-school roles or while loading
-  if (isLoading || !role || BYPASS_ROLES.has(role) || !isSuspended) {
+  if (
+    isLoading ||
+    !role ||
+    BYPASS_ROLES.has(role) ||
+    !isSuspended
+  ) {
     return <>{children}</>;
   }
 
+  const subscriptionPath =
+    role === "instructor"
+      ? "/instructor/subscription"
+      : "/admin/subscription";
+
   return (
     <div className="flex min-h-[65vh] flex-col items-center justify-center px-4 py-16 text-center">
-      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30 mb-6 ring-8 ring-red-100/50 dark:ring-red-900/20">
+
+      <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
         <ShieldOff className="h-9 w-9 text-red-600 dark:text-red-400" />
       </div>
 
-      <h1 className="text-2xl font-bold tracking-tight mb-2">Account Suspended</h1>
-      <p className="text-muted-foreground max-w-sm text-sm mb-8 leading-relaxed">
-        Access to your school's portal has been temporarily disabled due to an
-        unpaid subscription. Please renew your plan to restore full access for
-        all staff and students.
+      <h1 className="mb-2 text-2xl font-bold tracking-tight">
+        Account Suspended
+      </h1>
+
+      <p className="mb-6 max-w-md text-sm leading-relaxed text-muted-foreground">
+        Access to your school's portal has been temporarily disabled
+        because its subscription requires attention. Contact the
+        outreach officer assigned to your school for renewal assistance.
+        If you cannot reach the officer, contact the Academia HQ administrator.
       </p>
 
-      <div className="flex flex-col sm:flex-row items-center gap-3">
+      <div className="flex w-full max-w-sm flex-col gap-3 sm:flex-row">
+
         <a
-          href="/admin/subscription"
-          className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground shadow hover:bg-primary/90 transition-colors"
+          href={subscriptionPath}
+          className="inline-flex flex-1 items-center justify-center border px-5 py-3 text-sm font-semibold hover:bg-accent"
         >
-          <CreditCard className="h-4 w-4" />
-          Renew Subscription
+          Subscription Help
         </a>
+
         <a
-          href="mailto:support@academiahq.com"
-          className="inline-flex items-center gap-2 rounded-xl border px-6 py-2.5 text-sm font-medium hover:bg-accent transition-colors"
+          href="https://wa.me/2349039580317"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex flex-1 items-center justify-center gap-2 bg-green-600 px-5 py-3 text-sm font-semibold text-white hover:bg-green-700"
         >
-          <Mail className="h-4 w-4" />
-          Contact Support
+          <MessageCircle className="h-4 w-4" />
+          WhatsApp Admin
         </a>
+
       </div>
 
-      <p className="mt-8 text-xs text-muted-foreground">
-        If this is a mistake, ask your platform administrator to review your subscription status.
-      </p>
+      <a
+        href="tel:+2349039580317"
+        className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary underline underline-offset-4"
+      >
+        <Phone className="h-4 w-4" />
+        Call 09039580317
+      </a>
+
     </div>
   );
 }
