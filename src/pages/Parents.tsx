@@ -178,12 +178,8 @@ export default function Parents() {
         const childNameList = students.filter(s => selectedChildren.includes(s.user_id)).map(s => s.full_name);
         const loginUrl = `${window.location.origin}/school/${window.location.hostname}`;
         sendParentWelcomeEmail({
-          to: email,
-          parentName: fullName,
-          schoolName: document.title || "School",
-          loginUrl: window.location.origin,
-          username,
-          childNames: childNameList,
+          userId: newUserId,
+          schoolId: schoolId!,
         }).catch(() => {});
       }
       setDialogOpen(false);
